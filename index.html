@@ -511,6 +511,28 @@ dialog.pin-d::backdrop{background:rgba(5,6,9,.72);backdrop-filter:blur(8px)}
 .pin-x:hover{color:var(--ink)}
 @media (max-width:420px){.pin-boxes{gap:9px}.pin-boxes input{width:52px;height:60px}.pin-card{padding:30px 20px 24px}}
 .btn.busy{pointer-events:none;opacity:.92}
+.fl-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.na-tg{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--ink-2);cursor:pointer;padding:5px 11px 5px 8px;border-radius:999px;border:1px solid var(--line-2);background:var(--bg-2);user-select:none}
+.na-tg input{appearance:none;-webkit-appearance:none;width:16px;height:16px;border-radius:5px;border:1.5px solid var(--line-2);margin:0;display:grid;place-items:center;cursor:pointer;transition:background .2s,border-color .2s}
+.na-tg input:checked{background:var(--grad);border-color:transparent}
+.na-tg input:checked::after{content:"";width:8px;height:5px;border:2px solid #fff;border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
+.na-tg:has(input:checked){border-color:var(--gline,rgba(48,203,75,.45));color:var(--ink)}
+textarea.in:disabled{opacity:.5;cursor:not-allowed}
+.drop.off{opacity:.35;pointer-events:none;filter:grayscale(1)}
+.btn.del{color:var(--coral)!important;border-color:rgba(255,107,91,.35)!important}
+.btn.del:hover{background:rgba(255,107,91,.12)!important}
+.danger-zone{display:flex;align-items:center;gap:16px;justify-content:space-between;margin-top:28px;padding:16px 18px;border-radius:18px;border:1px dashed rgba(255,107,91,.35);background:rgba(255,107,91,.05)}
+.danger-zone b{display:block;font-size:14px}
+.danger-zone span{display:block;color:var(--ink-3);font-size:12.5px;margin-top:3px;max-width:60ch}
+@media (max-width:600px){.danger-zone{flex-direction:column;align-items:flex-start}}
+.cf-ic{background:rgba(255,107,91,.12)!important;color:var(--coral)!important;border-color:rgba(255,107,91,.35)!important}
+.cf-type{text-align:center;font-weight:700;letter-spacing:.12em;max-width:220px;margin:2px 0 6px}
+.cf-acts{display:flex;gap:10px;width:100%;margin-top:6px}
+.cf-acts .btn{flex:1;justify-content:center;min-height:48px}
+.cf-go{background:var(--coral)!important;color:#fff!important;border-color:transparent!important;gap:8px}
+.cf-go:disabled{opacity:.45}
+.cf-go .pg-ic{display:none;width:15px;height:15px;border-radius:50%;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;animation:hrdspin .7s linear infinite}
+.cf-go.busy .pg-ic{display:inline-block}
 .btn .sp{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;animation:hrdspin .7s linear infinite;margin-right:2px;vertical-align:-2px}
 .skel{border-radius:18px;background:linear-gradient(90deg,var(--bg-2) 0%,var(--line) 50%,var(--bg-2) 100%);background-size:200% 100%;animation:skel 1.3s ease-in-out infinite}
 @keyframes skel{to{background-position:-200% 0}}
@@ -830,6 +852,7 @@ dialog.dial-d::backdrop,dialog.paste-d::backdrop{background:var(--backdrop);back
           </div>
           <div class="card" id="missingCard" data-reveal style="margin-bottom:16px"></div>
           <div class="q" id="queue"></div>
+          <div class="danger-zone" id="dangerZone"><div><b>Start fresh</b><span>Delete every report, its screenshots and this device's saved desk data. Your discipline, Zoom and leaderboard sheets are not touched.</span></div><button class="btn sm ghost del" type="button" id="resetBtn">Reset desk</button></div>
         </div>
       </section>
 
@@ -849,8 +872,8 @@ dialog.dial-d::backdrop,dialog.paste-d::backdrop{background:var(--backdrop);back
             </div>
             <div class="card" data-reveal><div class="eyebrow" style="margin-bottom:14px">Your time, call by call</div><div class="trows" id="trows"></div></div>
             <div class="card f2" data-reveal>
-              <label class="fl" style="grid-column:1/-1">Zoom recording links (one per line)<textarea class="in" name="zoomLinks" rows="2" placeholder="https://us06web.zoom.us/rec/share/…"></textarea></label>
-              <div class="wa-up" style="grid-column:1/-1"><span class="t">WhatsApp call screenshots</span>
+              <label class="fl" style="grid-column:1/-1"><span class="fl-row">Zoom recording links (one per line)<span class="na-tg"><input type="checkbox" id="zoomNA" name="zoomNA"><span>N/A · no recording</span></span></span><textarea class="in" name="zoomLinks" id="zoomLinks" rows="2" placeholder="https://us06web.zoom.us/rec/share/…"></textarea></label>
+              <div class="wa-up" style="grid-column:1/-1"><span class="t fl-row">WhatsApp call screenshots<label class="na-tg"><input type="checkbox" id="waNA" name="waNA"><span>N/A · no screenshots</span></label></span>
                 <label class="drop" id="formDrop"><input type="file" accept="image/*" multiple hidden id="formFiles"><span style="font-size:22px">📲</span><span>Drop or choose screenshots that show your WhatsApp call durations</span></label>
                 <div class="mini-shots" id="formShots"></div>
               </div>
@@ -920,6 +943,15 @@ dialog.dial-d::backdrop,dialog.paste-d::backdrop{background:var(--backdrop);back
     </div>
     <button class="btn primary pin-go" id="pinGo" type="submit"><span class="pg-ic" aria-hidden="true"></span><span class="pg-t">Unlock</span></button>
     <button class="pin-x" type="button" data-close aria-label="Close">✕</button>
+  </form>
+</dialog>
+<dialog class="pin-d cf-d" id="cfD" aria-label="Confirm">
+  <form class="pin-card" id="cfForm" method="dialog">
+    <div class="pin-lock cf-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg></div>
+    <h2 id="cfTitle">Are you sure?</h2>
+    <p class="pin-sub" id="cfText"></p>
+    <input class="in cf-type" id="cfType" autocomplete="off" hidden>
+    <div class="cf-acts"><button class="btn ghost" type="button" id="cfNo">Cancel</button><button class="btn cf-go" type="submit" id="cfGo"><span class="pg-ic" aria-hidden="true"></span><span class="pg-t">Delete</span></button></div>
   </form>
 </dialog>
 <div class="toast" id="toast"></div>
@@ -1078,7 +1110,7 @@ function seed(){return(DATA.seedReports||[]).map(s=>({...parseReport(s.raw),id:s
 function allReports(){
   if(LIVE)return REPORTS.map(r=>({...r,state:r.state||{}}));
   const own=store.get('hr3.reports',[]),st=store.get('hr3.state',{});
-  return seed().concat(own).map(r=>({...r,state:st[r.id]||{}}));
+  const hid=new Set(store.get('hr3.hidden',[]));return seed().filter(r=>!hid.has(r.id)).concat(own).map(r=>({...r,state:st[r.id]||{}}));
 }
 async function saveState(id,patch){
   if(LIVE){const r=REPORTS.find(x=>x.id===id);if(r)r.state={...(r.state||{}),...patch};
@@ -1124,13 +1156,15 @@ function verify(r){
   if(!r.zoom){if(zr&&zr.showed){zres='warn';zsrc=`None claimed, but the Zoom-Report tab has ${zr.showed} attended call${zr.showed>1?'s':''} this day`}else{zres='ok';zsrc='None claimed, none in the Zoom-Report tab'}}
   else if(!zr&&!pzMin){zres='bad';zsrc='No call in the Zoom-Report or Personal Zoom/Call tab for this day'}
   else{const b=[];if(zr)b.push(`Zoom-Report: ${zr.showed}/${zr.calls} attended, ${zr.recorded} recorded`);if(pzMin)b.push(`Personal Zoom tab: ${fmtL(pzMin)}`);zres=(zr&&zr.recorded<zr.showed)?'warn':'ok';zsrc=b.join(' · ')+'<small>The Zoom log has no durations; exact minutes come once Zoom is connected</small>'}
-  if(r.zoomLinks&&r.zoom)zsrc+=`<small>${String(r.zoomLinks).split(/\n/).filter(Boolean).length} recording link(s) attached</small>`;
+  const zNA=/^\s*n\/?a\s*$/i.test(r.zoomLinks||'');
+  if(zNA&&r.zoom){zsrc+='<small><b>Recording marked N/A</b> by the sales person</small>';if(zres==='ok')zres='warn'}
+  else if(r.zoomLinks&&r.zoom)zsrc+=`<small>${String(r.zoomLinks).split(/\n/).filter(Boolean).length} recording link(s) attached</small>`;
   C.push({f:'Zoom call',k:'zoom',claim:fmtL(r.zoom),src:zsrc,res:zres});
   let psrc,pres;
   if(!r.personal){psrc='None claimed';pres='ok'}else if(pzMin){pres=Math.abs(pzMin-r.personal)<=10?'ok':'warn';psrc=`Personal Zoom/Call tab: ${pzZ.length} entr${pzZ.length>1?'ies':'y'}, ${fmtL(pzMin)}`}else{pres='bad';psrc='Nothing in the Personal Zoom/Call tab for this day'}
   C.push({f:'Personal calls',k:'personal',claim:fmtL(r.personal),src:psrc,res:pres});
   const n=shotRefs(r).length,waV=r.state.waVerified;
-  C.push({f:'WhatsApp calls',k:'whatsapp',claim:fmtL(r.whatsapp),src:waV!=null?`HR verified <b>${fmtL(waV)}</b> from ${n} screenshot${n===1?'':'s'}`:(r.whatsapp?`${n?n+' screenshot'+(n>1?'s':'')+' to check':'<b>No screenshots attached</b>'}<small>Open the dial to read and verify them</small>`:'None claimed'),res:!r.whatsapp?'ok':waV!=null?(waV>=r.whatsapp?'ok':'warn'):'pend',wa:true});
+  C.push({f:'WhatsApp calls',k:'whatsapp',claim:fmtL(r.whatsapp),src:waV!=null?`HR verified <b>${fmtL(waV)}</b> from ${n} screenshot${n===1?'':'s'}`:(r.whatsapp?(r.waNA&&!n?`<b>Screenshots marked N/A</b><small>No proof attached. Counts only if you set the time on the dial</small>`:`${n?n+' screenshot'+(n>1?'s':'')+' to check':'<b>No screenshots attached</b>'}<small>Open the dial to read and verify them</small>`):'None claimed'),res:!r.whatsapp?'ok':waV!=null?(waV>=r.whatsapp?'ok':'warn'):'pend',wa:true});
   return{who,C,sumParts};
 }
 const defaultAcc=c=>c.k==='whatsapp'?true:(c.res==='ok'||c.res==='pend'||c.res==='warn');
@@ -1181,6 +1215,32 @@ pinForm.addEventListener('submit',async e=>{e.preventDefault();const v=pinVal();
   pinIns.forEach(i=>{i.value='';i.classList.remove('f')});setTimeout(()=>pinIns[0].focus(),50)});
 async function unlockDesk(){renderGate('loading');const st=await loadLive();
   if(st==='ok'){enableLock();showVerify();toast('HR desk unlocked')}else renderGate(st)}
+/* ---------- Confirm dialog, delete one report, reset the desk ---------- */
+function askConfirm({title,text,go,typeWord,run}){return new Promise(res=>{const d=$('#cfD'),g=$('#cfGo'),ty=$('#cfType');
+  $('#cfTitle').textContent=title;$('#cfText').innerHTML=text;g.querySelector('.pg-t').textContent=go||'Delete';g.classList.remove('busy');
+  ty.hidden=!typeWord;ty.value='';ty.placeholder=typeWord?`Type ${typeWord}`:'';g.disabled=!!typeWord;
+  ty.oninput=()=>{g.disabled=ty.value.trim().toUpperCase()!==typeWord};
+  let done=false;const finish=v=>{if(done)return;done=true;closeDlg(d);res(v)};
+  $('#cfNo').onclick=()=>finish(false);d.addEventListener('close',()=>finish(false),{once:true});
+  $('#cfForm').onsubmit=async e=>{e.preventDefault();if(g.disabled)return;
+    if(run){g.classList.add('busy');g.querySelector('.pg-t').textContent='Working…';let ok=false;try{ok=await run()}catch(err){}g.classList.remove('busy');
+      if(!ok){g.querySelector('.pg-t').textContent=go||'Delete';toast("Couldn't finish. Check the connection and try again.");return}}
+    finish(true)};
+  d.showModal();requestAnimationFrame(()=>d.classList.add('in'));try{history.pushState({v:current,dlg:1},'')}catch(e){}setTimeout(()=>(typeWord?ty:$('#cfNo')).focus(),60)})}
+function clearLocalDesk(){try{Object.keys(localStorage).filter(k=>k.startsWith('hr3.')).forEach(k=>localStorage.removeItem(k))}catch(e){}for(const k in shotCache)delete shotCache[k]}
+async function deleteReport(id){
+  if(LIVE){const j=await apiPost({action:'delete',pin:PIN,id});if(!j.ok){toast(j.error==='pin'?'PIN expired':'Could not delete');return false}REPORTS=REPORTS.filter(r=>r.id!==id);return true}
+  store.set('hr3.reports',store.get('hr3.reports',[]).filter(r=>r.id!==id));const st=store.get('hr3.state',{});delete st[id];store.set('hr3.state',st);try{localStorage.removeItem('hr3.shots.'+id)}catch(e){}
+  if(id.startsWith('s')){const h=store.get('hr3.hidden',[]);h.push(id);store.set('hr3.hidden',h)}return true}
+async function resetDesk(){
+  if(LIVE){const j=await apiPost({action:'reset',pin:PIN,confirm:'RESET'});if(!j.ok)return false;REPORTS=[]}
+  clearLocalDesk();if(!LIVE)store.set('hr3.hidden',(DATA.seedReports||[]).map(x=>x.id));return true}
+$('#resetBtn').addEventListener('click',async()=>{const n=allReports().length;
+  const ok=await askConfirm({title:'Reset the whole desk?',typeWord:'RESET',go:'Reset desk',
+    text:`This deletes <b>all ${n} report${n===1?'':'s'}</b> from the Daily Reports sheet, moves their screenshots to Drive's bin and clears this device's saved desk data. Your discipline, Zoom and leaderboard sheets stay as they are. This can't be undone here.`,
+    run:resetDesk});
+  if(ok){renderQueue();toast('Desk reset. Everything is clear.')}});
+
 /* Poll for new reports while unlocked, so a report sent from any phone shows up without a refresh. */
 let pollT=null;
 async function refreshReports(quiet){if(!LIVE||!PIN||!liveOk)return;try{const j=await apiGet({action:'reports',pin:PIN});
@@ -1223,8 +1283,8 @@ function renderQueue(){
         :(r[c.k]?`<label class="acc"><input type="checkbox" data-acc="${c.k}" data-id="${esc(r.id)}" ${(acc[c.k]??defaultAcc(c))?'checked':''} ${done?'disabled':''}>${fmtL(r[c.k])}</label>`:'<span style="color:var(--ink-3);font-size:12px">nothing to add</span>')):''}</td></tr>`).join('')}
       </table>
       ${r.raw?`<details class="rawd"><summary>Original WhatsApp message</summary><div class="raw">${esc(r.raw)}</div></details>`:''}
-      <div class="rc-foot">${done?`<span class="res ${st==='approved'?'ok':'warn'}">${st==='approved'?'Approved '+fmt(r.state.accepted)+' hrs':'Sent back'}</span><span class="hint">${r.state.at?new Date(r.state.at).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):''}</span><span class="sp"></span><button class="btn sm ghost" data-undo="${esc(r.id)}">Undo</button>`
-        :`<span class="hint">${bad?"Some lines don't check out. Accept only what you can prove.":'Everything checks out.'}${r.whatsapp&&r.state.waVerified==null?" WhatsApp time isn't verified yet.":''}</span><span class="sp"></span><button class="btn sm ghost" data-return="${esc(r.id)}">Send back</button><button class="btn sm primary" data-approve="${esc(r.id)}">Approve ${fmt(accT)} hrs <span class="arr">→</span></button>`}</div>
+      <div class="rc-foot">${done?`<span class="res ${st==='approved'?'ok':'warn'}">${st==='approved'?'Approved '+fmt(r.state.accepted)+' hrs':'Sent back'}</span><span class="hint">${r.state.at?new Date(r.state.at).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):''}</span><span class="sp"></span><button class="btn sm ghost del" data-del="${esc(r.id)}" title="Delete this report">Delete</button><button class="btn sm ghost" data-undo="${esc(r.id)}">Undo</button>`
+        :`<span class="hint">${bad?"Some lines don't check out. Accept only what you can prove.":'Everything checks out.'}${r.whatsapp&&r.state.waVerified==null?" WhatsApp time isn't verified yet.":''}</span><span class="sp"></span><button class="btn sm ghost del" data-del="${esc(r.id)}" title="Delete this report">Delete</button><button class="btn sm ghost" data-return="${esc(r.id)}">Send back</button><button class="btn sm primary" data-approve="${esc(r.id)}">Approve ${fmt(accT)} hrs <span class="arr">→</span></button>`}</div>
     </article>`}).join('');
 }
 function bindVerify(){
@@ -1232,10 +1292,13 @@ function bindVerify(){
   $('#dayPick').value=isoToday();$('#dayPick').addEventListener('change',renderStats);
   $('#queue').addEventListener('change',async e=>{const i=e.target.closest('[data-acc]');if(!i)return;const r=allReports().find(x=>x.id===i.dataset.id);await saveState(r.id,{acc:{...(r.state.acc||{}),[i.dataset.acc]:i.checked}});renderQueue()});
   $('#queue').addEventListener('click',async e=>{
-    const t=e.target.closest('[data-dial],[data-approve],[data-return],[data-undo]');if(!t)return;
+    const t=e.target.closest('[data-dial],[data-approve],[data-return],[data-undo],[data-del]');if(!t)return;
     if(t.dataset.dial)return openDial(t.dataset.dial);
+    if(t.dataset.del){const r=allReports().find(x=>x.id===t.dataset.del);if(!r)return;
+      const ok=await askConfirm({title:'Delete this report?',text:`${esc(r.name||'—')} · ${esc(r.date||'')}. The row is removed from the Daily Reports sheet and its screenshots go to Drive's bin.`,go:'Delete report'});
+      if(!ok)return;await deleteReport(r.id);renderQueue();toast('Report deleted');return}
     const id=t.dataset.approve||t.dataset.return||t.dataset.undo,r=allReports().find(x=>x.id===id);
-    if(t.dataset.approve){if(r.whatsapp&&r.state.waVerified==null){toast('Verify the WhatsApp time first');openDial(id);return}
+    if(t.dataset.approve){if(r.whatsapp&&r.state.waVerified==null&&!r.waNA){toast('Verify the WhatsApp time first');openDial(id);return}
       const v=verify(r),a=acceptedMins(r,v);await saveState(id,{status:'approved',accepted:a,at:new Date().toISOString()});toast(`Approved: ${fmt(a)} hrs`)}
     if(t.dataset.return){await saveState(id,{status:'returned',at:new Date().toISOString()});toast('Sent back')}
     if(t.dataset.undo)await saveState(id,{status:'pending',accepted:null,at:null});
@@ -1330,7 +1393,7 @@ $('#trows').addEventListener('click',e=>{const b=e.target.closest('[data-clr]');
 function fillNames(){const s=$('#fName');const cur=s.value;s.innerHTML=roster().length?roster().map(x=>`<option>${esc(x.name)}</option>`).join(''):'<option value="">Type your name below</option>';
   if(!roster().length){s.outerHTML='<input class="in" name="name" id="fName" required placeholder="Your full name">'}else if(cur)s.value=cur}
 let formShots=[];
-function formVals(){const f=new FormData($('#repForm'));const o={name:f.get('name'),designation:f.get('designation'),note:f.get('note')||'',zoomLinks:f.get('zoomLinks')||''};
+function formVals(){const f=new FormData($('#repForm'));const zNA=$('#zoomNA').checked,wNA=$('#waNA').checked;const o={name:f.get('name'),designation:f.get('designation'),note:f.get('note')||'',zoomLinks:zNA?'N/A':(f.get('zoomLinks')||''),zoomNA:zNA,waNA:wNA};
   const [y,m,d]=(f.get('date')||'').split('-');o.date=d?`${d}/${m}/${y}`:'';FIELDS.forEach(([k])=>o[k]=vals[k]);o.claimed=FIELDS.reduce((a,[k])=>a+o[k],0);return o}
 const minTxt=m=>m?fmtL(m).replace('h ','hr ').replace(/m$/,'min'):'';
 function waText(o){return `Performer Details\n\nName - ${o.name}\nDesignation - ${o.designation}\nDate - ${o.date}\nWorking Hours: *${minTxt(o.claimed)||'0min'}*\nPhone - ${minTxt(o.phone)}\n\nMeeting - ${minTxt(o.meeting)}\nZoom call - ${minTxt(o.zoom)}\nPersonal calls - ${minTxt(o.personal)}\nWhatsApp calls - ${minTxt(o.whatsapp)}${o.note?`\nNote - ${o.note}`:''}`}
@@ -1343,12 +1406,16 @@ async function formAdd(files){for(const f of files){const u=await compress(f);if
 $('#formFiles').addEventListener('change',e=>formAdd(e.target.files));
 const fd=$('#formDrop');['dragover','dragenter'].forEach(ev=>fd.addEventListener(ev,e=>{e.preventDefault();fd.classList.add('over')}));['dragleave','drop'].forEach(ev=>fd.addEventListener(ev,()=>fd.classList.remove('over')));
 fd.addEventListener('drop',e=>{e.preventDefault();formAdd(e.dataTransfer.files)});
+function syncNA(){const z=$('#zoomNA').checked,w=$('#waNA').checked,zl=$('#zoomLinks');zl.disabled=z;if(z)zl.value='';zl.placeholder=z?'Marked N/A: no recording for these calls':'https://us06web.zoom.us/rec/share/…';
+  $('#formDrop').classList.toggle('off',w);if(w){formShots=[];$('#formShots').innerHTML=''}}
+$('#zoomNA').addEventListener('change',()=>{syncNA();try{tick()}catch(e){}});$('#waNA').addEventListener('change',()=>{syncNA();try{tick()}catch(e){}});
+$('#repForm').addEventListener('reset',()=>setTimeout(syncNA,0));
 $('#copyRep').addEventListener('click',()=>navigator.clipboard?.writeText(waText(formVals())).then(()=>toast('Report copied')));
 $('#repForm').addEventListener('submit',async e=>{e.preventDefault();const o=formVals();
   if(!o.name){toast('Add your name');return}
   if(!o.claimed&&!o.note){toast('Add your time or a leave note');return}
-  if(o.zoom>0&&!o.zoomLinks.trim()){toast('Add the recording link for your Zoom calls');return}
-  if(o.whatsapp>0&&!formShots.length){toast('Add screenshots of your WhatsApp calls');return}
+  if(o.zoom>0&&!o.zoomLinks.trim()){toast('Add the recording link, or tick N/A if there is none');return}
+  if(o.whatsapp>0&&!formShots.length&&!o.waNA){toast('Add WhatsApp screenshots, or tick N/A if you have none');return}
   const btn=$('#submitBtn'),label=btn.innerHTML;btn.disabled=true;btn.classList.add('busy');
   btn.innerHTML=`<span class="sp"></span> ${formShots.length?`Uploading ${formShots.length} screenshot${formShots.length>1?'s':''}…`:'Sending to HR…'}`;
   const rep={id:'f'+Date.now(),source:'Report form',submittedAt:new Date().toISOString(),...o};

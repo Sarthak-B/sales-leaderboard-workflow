@@ -17,6 +17,8 @@
  *  - addShots : (HR PIN) extra screenshots for a report.
  *  - shot     : (HR PIN) one screenshot as a data URL.
  *  - auth     : (HR PIN) quick PIN check, no data.
+ *  - delete   : (HR PIN) remove one report row; its screenshots go to Drive's bin.
+ *  - reset    : (HR PIN, confirm: "RESET") remove every report row and bin all screenshots.
  *  - reports  : (HR PIN) just the reports (fast; the dashboard polls it).
  *  - refresh  : (HR PIN) re-read HR's sheets now instead of waiting for the 10-minute refresh.
  *
@@ -95,6 +97,8 @@ function doPost(e) {
     if (!pinOk(b.pin)) return out({ ok: false, error: 'pin' });
     if (b.action === 'update') return out(update(b.id, b.patch || {}));
     if (b.action === 'addShots') return out(addShots(b.id, b.shots || []));
+    if (b.action === 'delete') return out(deleteReport(b.id));
+    if (b.action === 'reset') return out(b.confirm === 'RESET' ? resetReports() : { ok: false, error: 'confirm' });
     return out({ ok: false, error: 'unknown action' });
   } catch (err) { return out({ ok: false, error: String(err) }); }
   finally { lock.releaseLock(); }
@@ -270,7 +274,7 @@ function submit(r, shotIds) {
   const id = r.id;
   reportsSheet().appendRow([id, "'" + (r.submittedAt || new Date().toISOString()), r.source || 'Report form', r.name, r.designation || '', "'" + (r.date || ''),
     toDur(r.claimed), toDur(r.phone), toDur(r.meeting), toDur(r.zoom), toDur(r.personal), toDur(r.whatsapp), r.note || '', r.zoomLinks || '',
-    shotIds.join(','), r.raw || '', 'pending', '', '', '', '', '']);
+    shotIds.join(',') || (r.waNA ? 'N/A' : ''), r.raw || '', 'pending', '', '', '', '', '']);
   return { ok: true, id: id, shotIds: shotIds };
 }
 
@@ -296,10 +300,31 @@ function update(id, patch) {
   return { ok: true };
 }
 
+function trashShots(ids) {
+  ids.forEach(function (fid) { if (fid && fid !== 'N/A') { try { DriveApp.getFileById(fid).setTrashed(true); } catch (e) { /* already gone */ } } });
+}
+
+function deleteReport(id) {
+  const f = findRow(id); if (!f) return { ok: true };   // already gone
+  trashShots(String(f.sh.getRange(f.row, COLS.indexOf('Screenshot IDs') + 1).getValue() || '').split(','));
+  f.sh.deleteRow(f.row);
+  return { ok: true };
+}
+
+function resetReports() {
+  const sh = reportsSheet(), last = sh.getLastRow();
+  if (last < 2) return { ok: true, deleted: 0 };
+  const ids = sh.getRange(2, COLS.indexOf('Screenshot IDs') + 1, last - 1, 1).getValues()
+    .map(r => String(r[0] || '')).join(',').split(',');
+  trashShots(ids);
+  sh.getRange(2, 1, last - 1, sh.getMaxColumns()).clearContent();
+  return { ok: true, deleted: last - 1 };
+}
+
 function addShots(id, shots) {
   const f = findRow(id); if (!f) return { ok: false, error: 'not found' };
   const col = COLS.indexOf('Screenshot IDs') + 1;
-  const cur = String(f.sh.getRange(f.row, col).getValue() || '').split(',').filter(String);
+  const cur = String(f.sh.getRange(f.row, col).getValue() || '').split(',').filter(x => x && x !== 'N/A');
   const all = cur.concat(saveShots(id, shots));
   f.sh.getRange(f.row, col).setValue(all.join(','));
   return { ok: true, shotIds: all };
@@ -334,7 +359,7 @@ function listReports() {
   return rows.filter(r => r[0]).map(r => ({
     id: r[0], submittedAt: r[1], source: r[2], name: r[3], designation: r[4], date: r[5],
     claimed: num(r[6]) || 0, phone: num(r[7]) || 0, meeting: num(r[8]) || 0, zoom: num(r[9]) || 0, personal: num(r[10]) || 0, whatsapp: num(r[11]) || 0,
-    note: r[12], zoomLinks: r[13], shotIds: r[14] ? r[14].split(',').filter(String) : [], raw: r[15],
+    note: r[12], zoomLinks: r[13], shotIds: r[14] && r[14] !== 'N/A' ? r[14].split(',').filter(String) : [], waNA: r[14] === 'N/A', raw: r[15],
     state: { status: r[16] || 'pending', waVerified: num(r[17]), acc: r[18] ? JSON.parse(r[18]) : undefined, accepted: num(r[19]), at: r[20] || null }
   })).filter(r => !r.submittedAt || new Date(r.submittedAt).getTime() >= since);
 }
