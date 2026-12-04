@@ -332,7 +332,7 @@ label.fl{display:flex;flex-direction:column;gap:7px;font:700 10.5px var(--body);
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important} .split .w>span,[data-reveal]{transform:none!important;opacity:1!important;filter:none!important}}
 
-/* ---------- v2: reporting desk ---------- */
+/* ---------- v3 ---------- */
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:26px}
 .stat{padding:20px 22px}
 .stat .k{font:700 10.5px var(--body);letter-spacing:.2em;text-transform:uppercase;color:var(--ink-3)}
@@ -371,76 +371,113 @@ label.fl{display:flex;flex-direction:column;gap:7px;font:700 10.5px var(--body);
 .acc input::after{content:"";position:absolute;top:3px;left:3px;width:17px;height:17px;border-radius:50%;background:var(--ink);transition:transform .35s var(--ease)}
 .acc input:checked{background:var(--acid)} .acc input:checked::after{transform:translateX(17px);background:var(--bg)}
 .acc input:disabled{opacity:.35;cursor:not-allowed}
-.wa-btn{display:inline-flex;align-items:center;gap:8px}
 .rc-foot{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:18px 26px;border-top:1px solid var(--line);background:rgba(255,255,255,.015)}
 .rc-foot .sp{flex:1}
 .rc-foot .hint{font-size:12.5px;color:var(--ink-3)}
 .rc.done{opacity:.6}
 .raw{white-space:pre-wrap;font:12.5px/1.55 ui-monospace,Menlo,monospace;color:var(--ink-3);background:var(--bg);border:1px dashed var(--line-2);border-radius:12px;padding:12px 14px;margin:0 26px 18px}
 details.rawd summary{cursor:pointer;color:var(--ink-3);font-size:12.5px;padding:0 26px 14px;list-style:none}
-details.rawd summary::before{content:"▸ ";} details.rawd[open] summary::before{content:"▾ "}
+details.rawd summary::before{content:"▸ "} details.rawd[open] summary::before{content:"▾ "}
 .missing{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .chip{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line-2);border-radius:99px;padding:7px 14px;font-size:13px}
 .chip i{width:7px;height:7px;border-radius:50%;background:var(--coral)}
 .chip.ok i{background:var(--acid)}
-/* sheet table */
-.sheet-wrap{overflow:auto;border:1px solid var(--line);border-radius:var(--r)}
-table.sheet{width:100%;border-collapse:collapse;font-size:13px;min-width:1150px}
-table.sheet th{position:sticky;top:0;background:var(--bg-3);text-align:left;font:700 10px var(--body);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);padding:12px 12px;border-bottom:1px solid var(--line-2);white-space:nowrap}
-table.sheet td{padding:11px 12px;border-bottom:1px solid var(--line);white-space:nowrap;font-variant-numeric:tabular-nums}
-table.sheet tr:hover td{background:rgba(255,255,255,.025)}
-table.sheet td.n{font-weight:700}
-.sel{appearance:none;background:var(--bg-3);border:1px solid var(--line-2);border-radius:999px;padding:9px 16px;font-size:13px}
-.search{background:var(--bg-3);border:1px solid var(--line-2);border-radius:999px;padding:9px 16px;font-size:13px;min-width:220px;outline:0}
-.search:focus{border-color:var(--acid)}
-/* dial dialog */
-dialog.dial-d{margin:auto;border:1px solid var(--line-2);border-radius:28px;background:var(--bg-2);color:var(--ink);padding:0;width:min(980px,94vw);max-height:92vh;overflow:hidden;opacity:0;transform:translateY(24px) scale(.98);transition:opacity .45s var(--ease),transform .55s var(--ease)}
+.gate{max-width:460px;margin:0 auto;text-align:center;padding:40px}
+.gate h3{font-size:26px;margin:10px 0 6px}
+.gate p{color:var(--ink-2);font-size:14px}
+.gate form{display:flex;gap:10px;margin-top:20px}
+.gate input{flex:1;text-align:center;letter-spacing:.4em;font-size:20px}
+
+/* ---------- dials ---------- */
+.dial{position:relative;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;flex:none;border-radius:50%;outline:0}
+.dial:active{cursor:grabbing}
+.dial:focus-visible{box-shadow:0 0 0 3px rgba(48,203,75,.45)}
+.dial svg{width:100%;height:100%;display:block;overflow:visible}
+.dial .face{fill:url(#dialFace);stroke:rgba(244,240,232,.1)}
+.dial .tk{stroke:rgba(244,240,232,.22);stroke-linecap:round}
+.dial .tk.big{stroke:rgba(244,240,232,.45)}
+.dial .tk.on{stroke:var(--acid)}
+.dial .arc{fill:none;stroke:url(#dialArc);stroke-linecap:round;filter:drop-shadow(0 0 6px rgba(48,203,75,.55))}
+.dial .knob{fill:var(--acid);stroke:var(--bg);filter:drop-shadow(0 0 10px rgba(48,203,75,.7))}
+.dial .num{fill:rgba(244,240,232,.4);font-family:var(--body);font-weight:500}
+.dial .rd{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;text-align:center;line-height:1}
+.dial .rd b{display:block;font-family:var(--display);font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.dial .rd span{display:block;font:italic 400 13px var(--serif);color:var(--ink-3);margin-top:4px}
+.dial.grab .knob{fill:#fff}
+.dial.bump{animation:bump .18s var(--ease)}
+@keyframes bump{50%{transform:scale(1.015)}}
+
+/* time rows (form) */
+.trows{display:flex;flex-direction:column;gap:10px}
+.trow{display:grid;grid-template-columns:1fr auto auto;gap:20px;align-items:center;padding:14px 18px 14px 20px;border-radius:20px;background:var(--bg);border:1px solid var(--line);transition:border-color .3s,background .3s;position:relative;overflow:hidden}
+.trow::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c)}
+.trow.has{border-color:rgba(244,240,232,.18);background:linear-gradient(90deg,color-mix(in srgb,var(--c) 9%,transparent),transparent 60%),var(--bg)}
+.trow .tl{display:flex;flex-direction:column;gap:4px;min-width:0}
+.trow .tl span{font:700 10.5px var(--body);letter-spacing:.18em;text-transform:uppercase;color:var(--ink-3)}
+.trow .tl b{font:800 34px/1 var(--display);letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.trow .tl b small{font:italic 400 16px var(--serif);color:var(--ink-3);letter-spacing:0;margin:0 2px}
+.trow .tl em{font-size:12px;color:var(--ink-3);font-style:normal;font-family:var(--body)}
+.trow .clr{align-self:flex-start;font-size:11.5px;color:var(--ink-3);text-decoration:underline;text-underline-offset:3px;justify-self:start;opacity:0;transition:opacity .3s}
+.trow.has .clr{opacity:1}
+.dlbl{font:700 9.5px var(--body);letter-spacing:.18em;text-transform:uppercase;color:var(--ink-3);text-align:center;margin-top:6px}
+.dcol{display:flex;flex-direction:column;align-items:center}
+.wa-up{display:flex;flex-direction:column;gap:8px}
+.wa-up .t{font:700 10.5px var(--body);letter-spacing:.16em;text-transform:uppercase;color:var(--ink-3)}
+.mini-shots{display:flex;gap:8px;flex-wrap:wrap}
+.mini-shots img{width:54px;height:96px;object-fit:cover;border-radius:8px;border:1px solid var(--line-2)}
+.drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border:1.5px dashed var(--line-2);border-radius:16px;padding:20px;text-align:center;color:var(--ink-3);font-size:13px;cursor:pointer;transition:border-color .3s,background .3s}
+.drop:hover,.drop.over{border-color:var(--acid);background:rgba(48,203,75,.05);color:var(--ink)}
+.formcol{display:flex;flex-direction:column;gap:16px}
+.f2{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+
+/* HR dial dialog */
+dialog.dial-d{margin:auto;border:1px solid var(--line-2);border-radius:28px;background:var(--bg-2);color:var(--ink);padding:0;width:min(1060px,95vw);max-height:94vh;overflow:hidden;opacity:0;transform:translateY(24px) scale(.98);transition:opacity .45s var(--ease),transform .55s var(--ease)}
 dialog.dial-d.in{opacity:1;transform:none}
 dialog.dial-d::backdrop{background:rgba(5,6,9,.7);backdrop-filter:blur(6px)}
-.dd{display:grid;grid-template-columns:1.05fr .95fr;max-height:92vh}
-.dd-shots{padding:28px;border-right:1px solid var(--line);overflow-y:auto;max-height:92vh}
+.dd{display:grid;grid-template-columns:1.1fr .9fr;max-height:94vh;position:relative}
+.dd-shots{padding:28px;border-right:1px solid var(--line);overflow-y:auto;max-height:94vh}
 .dd-shots h3{font-size:22px;margin:10px 0 4px}
-.dd-shots p{font-size:13px;color:var(--ink-2)}
-.shots{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:16px}
-.shots figure{border-radius:14px;overflow:hidden;border:1px solid var(--line-2);background:var(--bg);cursor:zoom-in;aspect-ratio:9/16;position:relative}
-.shots img{width:100%;height:100%;object-fit:cover;display:block}
-.shots figure.big{grid-column:1/-1;aspect-ratio:auto;cursor:zoom-out}
-.shots figure.big img{height:auto;object-fit:contain;max-height:70vh}
-.drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border:1.5px dashed var(--line-2);border-radius:16px;padding:26px;text-align:center;color:var(--ink-3);font-size:13px;margin-top:16px;cursor:pointer;transition:border-color .3s,background .3s}
-.drop:hover,.drop.over{border-color:var(--acid);background:rgba(48,203,75,.05);color:var(--ink)}
-.dd-dial{padding:28px;display:flex;flex-direction:column;align-items:center;gap:16px;position:relative}
-.dial-wrap{position:relative;width:300px;height:300px;touch-action:none;user-select:none;cursor:grab}
-.dial-wrap:active{cursor:grabbing}
-.dial-wrap svg{width:100%;height:100%;display:block}
-.dial-readout{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;text-align:center}
-.dial-readout b{display:block;font:800 54px/1 var(--display);letter-spacing:-.05em;font-variant-numeric:tabular-nums}
-.dial-readout span{font:italic 400 18px var(--serif);color:var(--ink-3)}
-.dial-row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
-.dial-help{font-size:12px;color:var(--ink-3);text-align:center;max-width:320px}
+.dd-shots>p{font-size:13px;color:var(--ink-2)}
+.shots{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:16px}
+.shot{border-radius:16px;overflow:hidden;border:1px solid var(--line-2);background:var(--bg)}
+.shot .im{aspect-ratio:9/14;overflow:hidden;cursor:zoom-in;position:relative}
+.shot .im img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.shot.big{grid-column:1/-1}.shot.big .im{aspect-ratio:auto;cursor:zoom-out}.shot.big .im img{height:auto;object-fit:contain;max-height:72vh}
+.shot .ocr{padding:10px 12px;font-size:12.5px;border-top:1px solid var(--line)}
+.shot .ocr .scan{color:var(--ink-3);display:flex;gap:8px;align-items:center}
+.shot .ocr .scan::before{content:"";width:12px;height:12px;border-radius:50%;border:2px solid rgba(48,203,75,.3);border-top-color:var(--acid);animation:hrdspin .8s linear infinite}
+@keyframes hrdspin{to{transform:rotate(360deg)}}
+.shot .ocr label{display:flex;gap:8px;align-items:center;padding:3px 0;cursor:pointer}
+.shot .ocr label input{accent-color:#30CB4B}
+.shot .ocr label small{color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px}
+.shot .ocr .none{color:var(--ink-3)}
+.ocr-sum{display:flex;align-items:center;gap:12px;margin-top:14px;padding:12px 14px;border-radius:14px;background:rgba(48,203,75,.08);border:1px solid rgba(48,203,75,.3);font-size:13px}
+.ocr-sum b{font:800 20px var(--display);color:var(--acid)}
+.ocr-sum .sp{flex:1}
+.dd-dial{padding:30px 28px;display:flex;flex-direction:column;align-items:center;gap:18px}
+.dd-pair{display:flex;align-items:center;gap:18px}
 .cmp{display:flex;gap:10px;width:100%}
 .cmp div{flex:1;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:10px 14px}
 .cmp span{display:block;font:700 9.5px var(--body);letter-spacing:.16em;text-transform:uppercase;color:var(--ink-3)}
 .cmp b{font:800 22px var(--display);letter-spacing:-.03em}
+.dial-help{font-size:12px;color:var(--ink-3);text-align:center;max-width:340px}
 .dd .x{position:absolute;top:16px;right:16px;width:42px;height:42px;border-radius:50%;border:1px solid var(--line-2);font-size:16px;z-index:2}
 .dd .x:hover{background:var(--ink);color:var(--bg)}
-/* paste dialog */
 dialog.paste-d{margin:auto;border:1px solid var(--line-2);border-radius:24px;background:var(--bg-2);color:var(--ink);padding:28px;width:min(620px,94vw)}
 dialog.paste-d::backdrop{background:rgba(5,6,9,.7);backdrop-filter:blur(6px)}
 dialog.paste-d textarea{min-height:240px;font:13px/1.55 ui-monospace,Menlo,monospace;margin-top:14px}
-/* form extras */
-.wa-up .drop{margin-top:0;padding:18px}
-.mini-shots{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-.mini-shots img{width:54px;height:96px;object-fit:cover;border-radius:8px;border:1px solid var(--line-2)}
-.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:22px}
-.flow div{padding:18px;border-radius:18px;background:var(--bg-2);border:1px solid var(--line)}
-.flow b{font:800 30px var(--display);color:var(--acid);letter-spacing:-.04em}
-.flow h4{font:700 15px var(--display);margin:6px 0 4px}
-.flow p{font-size:12.5px;color:var(--ink-2);line-height:1.45}
-@media (max-width:1100px){.stats{grid-template-columns:repeat(2,1fr)}.dd{grid-template-columns:1fr}.dd-shots{border-right:0;border-bottom:1px solid var(--line)}.flow{grid-template-columns:repeat(2,1fr)}}
+.haptic{position:fixed;left:-9999px;top:0;opacity:0;pointer-events:none}
+@media (max-width:1100px){.stats{grid-template-columns:repeat(2,1fr)}.dd{grid-template-columns:1fr}.dd-shots{border-right:0;border-bottom:1px solid var(--line)}}
+@media (max-width:760px){.trow{grid-template-columns:1fr auto;gap:12px}.trow .tl{grid-column:1/-1}.f2{grid-template-columns:1fr}.view{padding:28px 18px 80px}.formwrap{grid-template-columns:1fr}.total-live{position:static}.rc-head{grid-template-columns:1fr}.fields th:nth-child(3),.fields td.src{display:none}}
 </style>
 <noscript><style>.curtain{display:none}.view{opacity:1;visibility:visible;position:relative}</style></noscript>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute"><defs>
+  <radialGradient id="dialFace" cx="50%" cy="35%" r="70%"><stop offset="0" stop-color="#1B202A"/><stop offset="1" stop-color="#0B0D12"/></radialGradient>
+  <linearGradient id="dialArc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#B8A6F6"/><stop offset="1" stop-color="#30CB4B"/></linearGradient>
+</defs></svg>
+<label class="haptic" aria-hidden="true" id="hapticLbl"><input type="checkbox" switch tabindex="-1"></label>
 <div class="glow a"></div><div class="glow b"></div>
 <div class="curtain" id="curtain"><div class="cw"><img class="ci" src="data:image/png;base64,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" alt="" width="96" height="90"><div class="wm"><span>HR</span><span>FlexiFunnels</span></div></div><small>Sales reporting desk · every claim checked</small></div>
 <div class="cur" id="cur"></div>
@@ -451,11 +488,10 @@ dialog.paste-d textarea{min-height:240px;font:13px/1.55 ui-monospace,Menlo,monos
     <nav class="side" id="sidenav">
       <div class="lbl">HR desk</div>
       <a href="#verify" data-view="verify"><span class="n">01</span>Verify reports<span class="pill" id="vqCount">0</span></a>
-      <a href="#sheet" data-view="sheet"><span class="n">02</span>Reports sheet</a>
       <div class="lbl">Sales team</div>
-      <a href="#report" data-view="report"><span class="n">03</span>Submit daily report</a>
+      <a href="#report" data-view="report"><span class="n">02</span>Submit daily report</a>
     </nav>
-    <div class="sync"><span class="dot"></span><b>Snapshot mode</b><br><span id="syncTxt">Loading data from the automation…</span></div>
+    <div class="sync"><span class="dot" id="syncDot"></span><b id="syncHead">Demo mode</b><br><span id="syncTxt">Loading…</span></div>
   </aside>
 
   <main>
@@ -471,64 +507,49 @@ dialog.paste-d textarea{min-height:240px;font:13px/1.55 ui-monospace,Menlo,monos
       <section class="view" id="v-verify" data-title="Verify reports">
         <div class="head">
           <div><div class="eyebrow" id="greet">01 / Cross-check</div><h1 class="split" style="font-size:clamp(46px,5.6vw,88px)">Every claim, <em>checked.</em></h1></div>
-          <p class="lead" data-reveal>Each line of a report is checked against the sheets you already keep: the discipline sheet, the Zoom-Report tab and the Personal Zoom/Call tab. WhatsApp time is set by you on the dial after you look at the screenshots. Only what you accept goes into the discipline sheet.</p>
+          <p class="lead" data-reveal>Each line of a report is checked against the sheets you already keep: the discipline sheet, the Zoom-Report tab and the Personal Zoom/Call tab. WhatsApp time is read from the screenshots and confirmed by you on the dial. Only what you accept counts.</p>
         </div>
-        <div class="stats" id="stats"></div>
-        <div class="toolbar" data-reveal>
-          <div class="tabs" id="qTabs" role="tablist">
-            <button role="tab" data-f="pending" aria-selected="true">To verify</button>
-            <button role="tab" data-f="approved" aria-selected="false">Approved</button>
-            <button role="tab" data-f="returned" aria-selected="false">Sent back</button>
-            <button role="tab" data-f="all" aria-selected="false">All</button>
+        <div id="verifyBody">
+          <div class="stats" id="stats"></div>
+          <div class="toolbar" data-reveal>
+            <div class="tabs" id="qTabs" role="tablist">
+              <button role="tab" data-f="pending" aria-selected="true">To verify</button>
+              <button role="tab" data-f="approved" aria-selected="false">Approved</button>
+              <button role="tab" data-f="returned" aria-selected="false">Sent back</button>
+              <button role="tab" data-f="all" aria-selected="false">All</button>
+            </div>
+            <div class="sp"></div>
+            <label class="crumb" for="dayPick">Who reported on</label>
+            <input type="date" class="search" id="dayPick" style="min-width:0">
           </div>
-          <div class="sp"></div>
-          <label class="crumb" for="dayPick">Reports for</label>
-          <input type="date" class="search" id="dayPick" style="min-width:0">
-        </div>
-        <div class="card" id="missingCard" data-reveal style="margin-bottom:16px"></div>
-        <div class="q" id="queue"></div>
-      </section>
-
-      <!-- SHEET -->
-      <section class="view" id="v-sheet" data-title="Reports sheet">
-        <div class="head">
-          <div><div class="eyebrow">02 / Daily Reports sheet</div><h2 class="split" style="margin-top:16px">One row per report, <em>kept forever.</em></h2></div>
-          <p class="lead" data-reveal>This mirrors the Daily Reports Google Sheet: what was claimed, what was verified and who approved it. Accepted hours are what the automation writes into the discipline sheet, and the leaderboard there updates on its own.</p>
-        </div>
-        <div class="toolbar" data-reveal>
-          <input class="search" id="sheetSearch" placeholder="Filter by name or date…">
-          <select class="sel" id="sheetStatus"><option value="">All statuses</option><option value="pending">To verify</option><option value="approved">Approved</option><option value="returned">Sent back</option></select>
-          <div class="sp"></div>
-          <button class="btn sm primary" id="csvBtn">Download as CSV <span class="arr">↓</span></button>
-        </div>
-        <div class="sheet-wrap" data-reveal><table class="sheet" id="sheetTbl"></table></div>
-        <div class="flow" data-reveal>
-          <div><b>01</b><h4>Sales submits</h4><p>Through the form, or HR pastes their WhatsApp message. Each one becomes a row here.</p></div>
-          <div><b>02</b><h4>Agent cross-checks</h4><p>Zoom and personal calls are matched to your sheets, the total to its parts, and the date to the discipline sheet.</p></div>
-          <div><b>03</b><h4>HR accepts</h4><p>You toggle each line, set WhatsApp time on the dial from the screenshots, then approve.</p></div>
-          <div><b>04</b><h4>Sheet updates</h4><p>Accepted hours go into the FLEXI DISCIPLINE tab, and the leaderboard tab updates as it always has.</p></div>
+          <div class="card" id="missingCard" data-reveal style="margin-bottom:16px"></div>
+          <div class="q" id="queue"></div>
         </div>
       </section>
 
       <!-- REPORT FORM -->
       <section class="view" id="v-report" data-title="Submit daily report">
         <div class="head">
-          <div><div class="eyebrow">03 / For the sales team</div><h2 class="split" style="margin-top:16px">Report your day <em>in a minute.</em></h2></div>
-          <p class="lead" data-reveal>Same Performer Details as always, but each kind of time has its own box and the total adds itself up. Zoom calls need their recording link, and WhatsApp calls need screenshots of the call log.</p>
+          <div><div class="eyebrow">02 / For the sales team</div><h2 class="split" style="margin-top:16px">Report your day <em>in a minute.</em></h2></div>
+          <p class="lead" data-reveal>Turn the dials for each kind of call: the big dial sets minutes, the small one sets hours. Your total adds itself up. Zoom calls need their recording link, and WhatsApp calls need screenshots of the call log.</p>
         </div>
         <div class="formwrap">
-          <form class="card f" id="repForm" data-reveal autocomplete="off">
-            <label class="fl">Name<select class="in" name="name" id="fName" required></select></label>
-            <label class="fl">Designation<input class="in" name="designation" value="BDA" required></label>
-            <label class="fl">Date<input class="in" type="date" name="date" id="fDate" required></label>
-            <label class="fl">Leave / note (optional)<input class="in" name="note" placeholder="e.g. half day, event, CL"></label>
-            <div class="full" style="display:grid;grid-template-columns:repeat(5,1fr);gap:10px" id="timeFields"></div>
-            <label class="fl full">Zoom recording links (one per line)<textarea class="in" name="zoomLinks" rows="2" placeholder="https://us06web.zoom.us/rec/share/…"></textarea></label>
-            <div class="full wa-up" style="display:flex;flex-direction:column;gap:7px"><span style="font:700 10.5px var(--body);letter-spacing:.16em;text-transform:uppercase;color:var(--ink-3)">WhatsApp call screenshots</span>
-              <label class="drop" id="formDrop"><input type="file" accept="image/*" multiple hidden id="formFiles"><span style="font-size:22px">📲</span><span>Drop or choose screenshots of your WhatsApp call log</span></label>
-              <div class="mini-shots" id="formShots"></div>
+          <form class="formcol" id="repForm" autocomplete="off">
+            <div class="card f2" data-reveal>
+              <label class="fl">Name<select class="in" name="name" id="fName" required></select></label>
+              <label class="fl">Designation<input class="in" name="designation" value="BDA" required></label>
+              <label class="fl">Date<input class="in" type="date" name="date" id="fDate" required></label>
+              <label class="fl">Leave / note (optional)<input class="in" name="note" placeholder="e.g. half day, event, CL"></label>
             </div>
-            <div class="full actions"><button class="btn primary" type="submit">Submit my report <span class="arr">→</span></button><button class="btn ghost" type="button" id="copyRep">Copy as WhatsApp message</button></div>
+            <div class="card" data-reveal><div class="eyebrow" style="margin-bottom:14px">Your time, call by call</div><div class="trows" id="trows"></div></div>
+            <div class="card f2" data-reveal>
+              <label class="fl" style="grid-column:1/-1">Zoom recording links (one per line)<textarea class="in" name="zoomLinks" rows="2" placeholder="https://us06web.zoom.us/rec/share/…"></textarea></label>
+              <div class="wa-up" style="grid-column:1/-1"><span class="t">WhatsApp call screenshots</span>
+                <label class="drop" id="formDrop"><input type="file" accept="image/*" multiple hidden id="formFiles"><span style="font-size:22px">📲</span><span>Drop or choose screenshots that show your WhatsApp call durations</span></label>
+                <div class="mini-shots" id="formShots"></div>
+              </div>
+              <div class="actions" style="grid-column:1/-1"><button class="btn primary" type="submit" id="submitBtn">Submit my report <span class="arr">→</span></button><button class="btn ghost" type="button" id="copyRep">Copy as WhatsApp message</button></div>
+            </div>
           </form>
           <div class="card total-live" data-reveal>
             <div class="eyebrow">Your working hours</div>
@@ -536,7 +557,7 @@ dialog.paste-d textarea{min-height:240px;font:13px/1.55 ui-monospace,Menlo,monos
             <div class="stack" id="liveStack"></div>
             <div class="legend" id="liveLegend"></div>
             <div class="preview" id="livePreview"></div>
-            <p class="note">Demo mode: reports are saved in this browser and appear under Verify reports. Once the endpoint is connected, each one lands as a row in the Daily Reports sheet, with screenshots saved to Drive.</p>
+            <p class="note" id="formNote"></p>
           </div>
         </div>
       </section>
@@ -544,7 +565,7 @@ dialog.paste-d textarea{min-height:240px;font:13px/1.55 ui-monospace,Menlo,monos
   </main>
 </div>
 
-<!-- WhatsApp dial -->
+<!-- HR WhatsApp verification -->
 <dialog class="dial-d" id="dialD" aria-label="Verify WhatsApp call time">
   <div class="dd">
     <button class="x" data-close aria-label="Close">✕</button>
@@ -553,33 +574,25 @@ dialog.paste-d textarea{min-height:240px;font:13px/1.55 ui-monospace,Menlo,monos
       <h3 id="ddWho"></h3>
       <p id="ddMeta"></p>
       <div class="shots" id="ddShots"></div>
-      <label class="drop" id="ddDrop"><input type="file" accept="image/*" multiple hidden id="ddFiles"><span style="font-size:22px">🖼️</span><span>Add screenshots they sent you</span></label>
+      <div class="ocr-sum" id="ocrSum" hidden><span>Ticked durations add up to</span><b id="ocrTotal">0m</b><span class="sp"></span><button class="btn sm primary" id="ocrApply">Set dials to this</button></div>
+      <label class="drop" id="ddDrop" style="margin-top:16px"><input type="file" accept="image/*" multiple hidden id="ddFiles"><span style="font-size:22px">🖼️</span><span>Add screenshots they sent you</span></label>
     </div>
     <div class="dd-dial">
       <div class="eyebrow">Verified WhatsApp time</div>
-      <div class="dial-wrap" id="dial" tabindex="0" role="slider" aria-label="WhatsApp call minutes" aria-valuemin="0" aria-valuemax="720">
-        <svg viewBox="0 0 300 300" id="dialSvg"></svg>
-        <div class="dial-readout"><div><b id="dialVal">0:00</b><span>turn the dial</span></div></div>
-      </div>
-      <div class="dial-row">
-        <button class="btn sm" data-step="-5">−5m</button><button class="btn sm" data-step="-1">−1m</button>
-        <button class="btn sm" data-step="1">+1m</button><button class="btn sm" data-step="5">+5m</button>
-        <button class="btn sm ghost" id="dialClaim">Use claimed</button>
-      </div>
-      <div class="cmp"><div><span>They claimed</span><b id="ddClaim">—</b></div><div><span>You verified</span><b id="ddVer" style="color:var(--acid)">—</b></div></div>
-      <p class="dial-help">Drag around the dial: one full turn is 60 minutes, and it keeps counting past an hour. You can also use the scroll wheel (hold Shift for 5-minute steps) or the arrow keys. Each minute ticks, and on phones it vibrates.</p>
+      <div class="dd-pair" id="ddPair"></div>
+      <div class="cmp"><div><span>They claimed</span><b id="ddClaim">—</b></div><div><span>Read from screenshots</span><b id="ddRead">—</b></div><div><span>You verified</span><b id="ddVer" style="color:var(--acid)">—</b></div></div>
+      <p class="dial-help">Drag the dials. The big one sets minutes and rolls into hours when it passes 60; the small one sets hours. The scroll wheel and arrow keys work too (hold Shift for 5-minute steps).</p>
       <button class="btn primary" id="dialSave" style="width:100%;justify-content:center">Save verified WhatsApp time</button>
     </div>
   </div>
 </dialog>
 
-<!-- paste dialog -->
 <dialog class="paste-d" id="pasteD" aria-label="Paste WhatsApp report">
   <div class="eyebrow">From WhatsApp</div>
   <h2 style="font-size:34px;margin-top:12px">Paste a <em>Performer Details</em> message</h2>
-  <p class="lead" style="margin-top:8px;font-size:14px">Paste the report exactly as the sales person sent it. It's read line by line into a report and checked like any other.</p>
+  <p class="lead" style="margin-top:8px;font-size:14px">Paste the report exactly as it was sent. It's saved to the Daily Reports sheet and checked like any other.</p>
   <textarea class="in" id="pasteTxt" placeholder="Performer Details&#10;&#10;Name - …&#10;Designation - BDA&#10;Date - 03/12/2026&#10;Working Hours: 6hr 25min&#10;Phone - 5hr 27min&#10;…"></textarea>
-  <div class="actions" style="margin-top:16px"><button class="btn primary" id="pasteGo">Read and check report <span class="arr">→</span></button><button class="btn ghost" data-close>Cancel</button></div>
+  <div class="actions" style="margin-top:16px"><button class="btn primary" id="pasteGo">Save and check report <span class="arr">→</span></button><button class="btn ghost" data-close>Cancel</button></div>
 </dialog>
 
 <div class="toast" id="toast"></div>
@@ -587,314 +600,402 @@ dialog.paste-d textarea{min-height:240px;font:13px/1.55 ui-monospace,Menlo,monos
 <script id="data" type="application/json">{"snapshot": "", "roster": [], "aliases": {}, "discipline": {}, "zoomReport": {}, "zoomSince": "", "personal": [], "seedReports": []}</script>
 <script>
 (()=>{
-const DATA=JSON.parse(document.getElementById('data').textContent);
-const CONFIG={reportEndpoint:''}; // Apps Script web-app URL; empty = demo mode (this browser)
+let DATA=JSON.parse(document.getElementById('data').textContent);
+const ENDPOINT=(window.HR_ENDPOINT||'').trim();
+const LIVE=!!ENDPOINT;
+const OCR_SRC='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt=m=>m==null?'—':`${Math.floor(m/60)}:${String(Math.round(m)%60).padStart(2,'0')}`;
 const fmtL=m=>{if(m==null)return'—';m=Math.round(m);const h=Math.floor(m/60),mm=m%60;return h?`${h}h ${String(mm).padStart(2,'0')}m`:`${mm}m`};
-const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),2600)};
-const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){toast('Browser storage is full. Connect the endpoint to keep screenshots.');return false}}};
+const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),2800)};
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){toast('Browser storage is full.');return false}}};
 const pd=s=>{const[d,m,y]=s.split('/').map(Number);return new Date(y,m-1,d)};
 const toDMY=dt=>`${String(dt.getDate()).padStart(2,'0')}/${String(dt.getMonth()+1).padStart(2,'0')}/${dt.getFullYear()}`;
+const isoToday=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 const FIELDS=[['phone','Phone','#30CB4B'],['meeting','Meeting','#B8A6F6'],['zoom','Zoom call','#5EE3A8'],['personal','Personal calls','#F2B451'],['whatsapp','WhatsApp calls','#FF6B5B']];
 
-/* ---------- name matching ---------- */
-const ROSTER=DATA.roster;
-function matchName(raw){
-  const n=String(raw||'').trim().toLowerCase().replace(/\s+/g,' ');
-  if(!n) return null;
-  if(DATA.aliases[n]) return ROSTER.find(r=>r.key===DATA.aliases[n]);
-  return ROSTER.find(r=>r.key===n)||ROSTER.find(r=>n.split(' ')[0]===r.key)||null;
+/* =========================================================
+   Feedback: tick sound + haptics
+   ========================================================= */
+let actx=null;
+function audio(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume()}catch(e){}return actx}
+function click(heavy){
+  const a=audio();if(!a)return;const t=a.currentTime;
+  const len=Math.floor(a.sampleRate*.012),buf=a.createBuffer(1,len,a.sampleRate),d=buf.getChannelData(0);
+  for(let i=0;i<len;i++){d[i]=(Math.random()*2-1)*Math.pow(1-i/len,6)}
+  const src=a.createBufferSource();src.buffer=buf;
+  const bp=a.createBiquadFilter();bp.type='bandpass';bp.frequency.value=heavy?1500:3200+Math.random()*300;bp.Q.value=heavy?3:5;
+  const g=a.createGain();g.gain.value=heavy?.9:.55;
+  const o=a.createOscillator(),og=a.createGain();o.type='sine';o.frequency.setValueAtTime(heavy?180:420,t);og.gain.setValueAtTime(heavy?.25:.08,t);og.gain.exponentialRampToValueAtTime(.0001,t+.03);
+  src.connect(bp);bp.connect(g);g.connect(a.destination);o.connect(og);og.connect(a.destination);
+  src.start(t);o.start(t);o.stop(t+.035);
+}
+const hapLbl=document.getElementById('hapticLbl');let lastHap=0;
+function haptic(heavy){
+  const now=performance.now();if(now-lastHap<28)return;lastHap=now;
+  try{if(navigator.vibrate){navigator.vibrate(heavy?18:9);return}}catch(e){}
+  try{hapLbl.click()}catch(e){} // iOS 18+ Safari: toggling a native switch gives a system haptic tap
+}
+function tick(heavy){click(heavy);haptic(heavy)}
+
+/* =========================================================
+   Dial pair: hours + minutes bound to one total (minutes)
+   ========================================================= */
+function Dial(el,{size,turn,major,labels,heavy,onStep,read}){
+  el.classList.add('dial');el.style.width=el.style.height=size+'px';el.tabIndex=0;el.setAttribute('role','slider');
+  const C=size/2,R=C-6,ns='http://www.w3.org/2000/svg';
+  el.innerHTML=`<svg viewBox="0 0 ${size} ${size}"></svg><div class="rd"><div><b style="font-size:${Math.round(size*.2)}px"></b><span></span></div></div>`;
+  const svg=el.querySelector('svg'),rdB=el.querySelector('.rd b'),rdS=el.querySelector('.rd span');
+  let ticks='';const n=turn;
+  for(let i=0;i<n;i++){const a=i/n*Math.PI*2-Math.PI/2,big=i%major===0,r1=R-(big?size*.085:size*.05),r2=R-size*.02;
+    ticks+=`<line class="tk ${big?'big':''}" data-i="${i}" x1="${C+r1*Math.cos(a)}" y1="${C+r1*Math.sin(a)}" x2="${C+r2*Math.cos(a)}" y2="${C+r2*Math.sin(a)}" stroke-width="${big?Math.max(2,size*.012):Math.max(1.2,size*.006)}"/>`;
+    if(labels&&big) ticks+=`<text class="num" x="${C+(R-size*.15)*Math.cos(a)}" y="${C+(R-size*.15)*Math.sin(a)+size*.022}" text-anchor="middle" font-size="${Math.max(9,size*.055)}">${i}</text>`;}
+  const ar=R-size*.2;
+  svg.innerHTML=`<circle class="face" cx="${C}" cy="${C}" r="${R}"/>${ticks}<path class="arc" stroke-width="${Math.max(4,size*.035)}"/><g class="hand"><line x1="${C}" y1="${C-ar+size*.02}" x2="${C}" y2="${C-R+size*.06}" stroke="#F4F0E8" stroke-width="${Math.max(2,size*.012)}" stroke-linecap="round"/><circle class="knob" cx="${C}" cy="${C-R+size*.06}" r="${Math.max(7,size*.045)}" stroke-width="3"/></g>`;
+  const arc=svg.querySelector('.arc'),hand=svg.querySelector('.hand'),tks=[...svg.querySelectorAll('.tk')];
+  function draw(pos,full,label,sub){ // pos: 0..turn (position on face), full: whether a full lap is done
+    const a=pos/turn*360;hand.setAttribute('transform',`rotate(${a} ${C} ${C})`);
+    if(pos>0){const e=a*Math.PI/180-Math.PI/2,lg=a>180?1:0;arc.setAttribute('d',`M${C} ${C-ar} A${ar} ${ar} 0 ${lg} 1 ${C+ar*Math.cos(e)} ${C+ar*Math.sin(e)}`)}else arc.setAttribute('d','');
+    tks.forEach((t,i)=>t.classList.toggle('on',full||i<pos||(i===0&&pos>0)));
+    rdB.textContent=label;rdS.textContent=sub||'';el.setAttribute('aria-valuetext',label);
+  }
+  // interaction
+  let last=null,acc=0;const step=360/turn;
+  const ang=e=>{const r=el.getBoundingClientRect();return Math.atan2(e.clientY-(r.top+r.height/2),e.clientX-(r.left+r.width/2))*180/Math.PI};
+  el.addEventListener('pointerdown',e=>{if(el.dataset.off)return;e.preventDefault();audio();last=ang(e);acc=0;el.setPointerCapture(e.pointerId);el.classList.add('grab');el.focus({preventScroll:true})});
+  el.addEventListener('pointermove',e=>{if(last==null)return;const a=ang(e);let d=a-last;if(d>180)d-=360;if(d<-180)d+=360;last=a;acc+=d;
+    while(acc>=step){acc-=step;onStep(1)} while(acc<=-step){acc+=step;onStep(-1)}});
+  const end=()=>{last=null;el.classList.remove('grab')};el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
+  el.addEventListener('wheel',e=>{if(el.dataset.off)return;e.preventDefault();audio();const k=e.shiftKey?5:1;onStep(e.deltaY<0||e.deltaX<0?k:-k)},{passive:false});
+  el.addEventListener('keydown',e=>{const m={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1,PageUp:5,PageDown:-5};if(m[e.key]){e.preventDefault();audio();onStep(m[e.key]*(e.shiftKey?5:1))}});
+  return {draw};
+}
+function DialPair(host,{min=110,hr=82,max=16*60,value=0,onChange,showLbls=true}){
+  host.innerHTML=`<div class="dcol"><div class="dh"></div>${showLbls?'<div class="dlbl">Hours</div>':''}</div><div class="dcol"><div class="dm"></div>${showLbls?'<div class="dlbl">Minutes</div>':''}</div>`;
+  let total=value;
+  const set=(v,heavy)=>{v=Math.max(0,Math.min(max,v));if(v===total)return false;const hrChange=Math.floor(v/60)!==Math.floor(total/60);total=v;tick(heavy||hrChange);render();onChange&&onChange(total);return true};
+  const H=Dial(host.querySelector('.dh'),{size:hr,turn:12,major:3,labels:hr>=120,heavy:true,onStep:d=>set(total+d*60,true)});
+  const M=Dial(host.querySelector('.dm'),{size:min,turn:60,major:5,labels:min>=150,onStep:d=>set(total+d)});
+  function render(){const h=Math.floor(total/60),m=total%60;H.draw(Math.min(h,12),h>=12,h+'h','');M.draw(m,false,String(m).padStart(2,'0'),'min')}
+  render();
+  return {get:()=>total,set:v=>{total=Math.max(0,Math.min(max,v));render();onChange&&onChange(total)}};
 }
 
-/* ---------- parse "Performer Details" ---------- */
+/* =========================================================
+   Names + "Performer Details" parsing
+   ========================================================= */
+const roster=()=>DATA.roster||[];
+function matchName(raw){
+  const n=String(raw||'').trim().toLowerCase().replace(/\s+/g,' ');if(!n)return null;
+  if(DATA.aliases&&DATA.aliases[n])return roster().find(r=>r.key===DATA.aliases[n]);
+  return roster().find(r=>r.key===n)||roster().find(r=>n.split(' ')[0]===r.key)||null;
+}
 function parseDur(s){
-  s=String(s||'').toLowerCase().replace(/\*/g,'').trim(); if(!s) return 0;
+  s=String(s||'').toLowerCase().replace(/\*/g,'').trim();if(!s)return 0;
   let h=0,m=0,hit=false;
-  const hm=s.match(/(\d+(?:\.\d+)?)\s*(h|hr|hrs|hour|hours)\b/); if(hm){h=parseFloat(hm[1]);hit=true}
-  const mm=s.match(/(\d+)\s*(m|min|mins|minute|minutes)\b/); if(mm){m=+mm[1];hit=true}
-  const colon=s.match(/^(\d{1,2}):(\d{2})/); if(!hit&&colon){h=+colon[1];m=+colon[2];hit=true}
+  const hm=s.match(/(\d+(?:\.\d+)?)\s*(h|hr|hrs|hour|hours)\b/);if(hm){h=parseFloat(hm[1]);hit=true}
+  const mm=s.match(/(\d+)\s*(m|min|mins|minute|minutes)\b/);if(mm){m=+mm[1];hit=true}
+  const colon=s.match(/^(\d{1,2}):(\d{2})/);if(!hit&&colon){h=+colon[1];m=+colon[2];hit=true}
   if(!hit){const n=s.match(/^(\d+)$/);if(n)m=+n[1]}
   return Math.round(h*60+m);
 }
 function parseReport(txt){
   const get=re=>{const m=txt.match(re);return m?m[1].trim():''};
-  return {
-    name:get(/name\s*[-:–]\s*(.+)/i), designation:get(/designation\s*[-:–]\s*(.+)/i),
+  return{name:get(/name\s*[-:–]\s*(.+)/i),designation:get(/designation\s*[-:–]\s*(.+)/i),
     date:(get(/date\s*[-:–]\s*([\d\/.\-]+)/i)||'').replace(/[.\-]/g,'/'),
     claimed:parseDur(get(/working\s*hours?\s*[-:–]?\s*\*?\s*(.+)/i)),
-    phone:parseDur(get(/phone\s*[-:–]\s*(.*)/i)), meeting:parseDur(get(/meeting\s*[-:–]\s*(.*)/i)),
-    zoom:parseDur(get(/zoom\s*call\s*[-:–]\s*(.*)/i)), personal:parseDur(get(/personal\s*calls?\s*[-:–]\s*(.*)/i)),
-    whatsapp:parseDur(get(/whats\s*app\s*calls?\s*[-:–]\s*(.*)/i)), raw:txt
-  };
+    phone:parseDur(get(/phone\s*[-:–]\s*(.*)/i)),meeting:parseDur(get(/meeting\s*[-:–]\s*(.*)/i)),
+    zoom:parseDur(get(/zoom\s*call\s*[-:–]\s*(.*)/i)),personal:parseDur(get(/personal\s*calls?\s*[-:–]\s*(.*)/i)),
+    whatsapp:parseDur(get(/whats\s*app\s*calls?\s*[-:–]\s*(.*)/i)),raw:txt};
 }
 
-/* ---------- reports store ---------- */
-function seed(){return DATA.seedReports.map(s=>({...parseReport(s.raw),id:s.id,source:s.source,submittedAt:s.submittedAt,shots:[]}))}
+/* =========================================================
+   Storage: live (Apps Script) or demo (this browser)
+   ========================================================= */
+let REPORTS=[],PIN=store.get('hr3.pin',''),liveOk=false;
+async function apiGet(params){const r=await fetch(ENDPOINT+'?'+new URLSearchParams(params),{cache:'no-store'});return r.json()}
+async function apiPost(body){const r=await fetch(ENDPOINT,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});return r.json()}
+async function loadLive(){
+  if(!PIN){liveOk=false;return 'pin'}
+  try{const j=await apiGet({action:'list',pin:PIN});
+    if(!j.ok){if(j.error==='pin'){PIN='';store.set('hr3.pin','');return 'pin'}throw new Error(j.error||'error')}
+    REPORTS=j.reports||[];if(j.data)DATA={...DATA,...j.data};liveOk=true;return 'ok';
+  }catch(e){liveOk=false;return 'down'}
+}
+function seed(){return(DATA.seedReports||[]).map(s=>({...parseReport(s.raw),id:s.id,source:s.source,submittedAt:s.submittedAt,shots:[]}))}
 function allReports(){
-  const own=store.get('hr2.reports',[]); const st=store.get('hr2.state',{});
+  if(LIVE)return REPORTS.map(r=>({...r,state:r.state||{}}));
+  const own=store.get('hr3.reports',[]),st=store.get('hr3.state',{});
   return seed().concat(own).map(r=>({...r,state:st[r.id]||{}}));
 }
-function saveState(id,patch){const st=store.get('hr2.state',{});st[id]={...(st[id]||{}),...patch};store.set('hr2.state',st)}
-function getShots(r){const extra=store.get('hr2.shots.'+r.id,[]);return (r.shots||[]).concat(extra)}
+async function saveState(id,patch){
+  if(LIVE){const r=REPORTS.find(x=>x.id===id);if(r)r.state={...(r.state||{}),...patch};
+    try{const j=await apiPost({action:'update',pin:PIN,id,patch});if(!j.ok)throw new Error(j.error)}catch(e){toast('Could not save to the sheet. Check the connection.')}return}
+  const st=store.get('hr3.state',{});st[id]={...(st[id]||{}),...patch};store.set('hr3.state',st);
+}
+async function submitReport(rep,shots){
+  if(LIVE){const j=await apiPost({action:'submit',report:rep,shots});if(!j.ok)throw new Error(j.error||'failed');return j}
+  const own=store.get('hr3.reports',[]);own.push(rep);if(!store.set('hr3.reports',own))throw new Error('storage');store.set('hr3.shots.'+rep.id,shots);return{ok:true}
+}
+const shotCache={};
+function shotRefs(r){return LIVE?(r.shotIds||[]).map(id=>({key:id})):((r.shots||[]).concat(store.get('hr3.shots.'+r.id,[]))).map((u,i)=>({key:r.id+'#'+i,url:u}))}
+async function shotUrl(ref){if(ref.url)return ref.url;if(shotCache[ref.key])return shotCache[ref.key];const j=await apiGet({action:'shot',pin:PIN,id:ref.key});if(j.ok){shotCache[ref.key]=j.data;return j.data}return null}
+async function addShots(id,urls){
+  if(LIVE){const j=await apiPost({action:'addShots',pin:PIN,id,shots:urls});if(j.ok){const r=REPORTS.find(x=>x.id===id);r.shotIds=j.shotIds;j.shotIds.slice(-urls.length).forEach((k,i)=>shotCache[k]=urls[i])}else toast('Could not upload screenshots');return}
+  const cur=store.get('hr3.shots.'+id,[]);store.set('hr3.shots.'+id,cur.concat(urls));
+}
 
-/* ---------- cross-verification engine ---------- */
+/* =========================================================
+   Cross-verification engine
+   ========================================================= */
 function verify(r){
-  const who=matchName(r.name), key=who?.key, date=r.date, C=[];
+  const who=matchName(r.name),key=who?.key,date=r.date,C=[];
   const sumParts=FIELDS.reduce((a,[k])=>a+(r[k]||0),0);
-  // name
-  C.push({f:'Name',claim:r.name||'—',src:who?`Matches <b>${esc(who.name)}</b> in the discipline sheet`:'Not found in the discipline sheet',res:who?'ok':'bad'});
-  // designation
+  C.push({f:'Name',claim:r.name||'—',src:who?`Matches <b>${esc(who.name)}</b> in the discipline sheet`:(roster().length?'Not found in the discipline sheet':'Roster not loaded yet'),res:who?'ok':'bad'});
   const dz=(r.designation||'').trim();
   C.push({f:'Designation',claim:dz||'—',src:dz?(who&&dz.toUpperCase()===who.designation?`Same as on file (${who.designation})`:`On file: ${who?who.designation:'—'}`):'Missing',res:!dz?'bad':who&&dz.toUpperCase()===who.designation?'ok':'warn'});
-  // date
   let dres='ok',dsrc='Valid workday';
-  const valid=/^\d{2}\/\d{2}\/\d{4}$/.test(date); const dt=valid?pd(date):null; const today=new Date();today.setHours(0,0,0,0);
+  const valid=/^\d{2}\/\d{2}\/\d{4}$/.test(date),dt=valid?pd(date):null,today=new Date();today.setHours(0,0,0,0);
   if(!valid){dres='bad';dsrc='Date unreadable'}
   else if(dt>today){dres='bad';dsrc='Date is in the future'}
-  else{
-    const dup=allReports().filter(x=>x.id!==r.id&&matchName(x.name)?.key===key&&x.date===date);
+  else{const dup=allReports().filter(x=>x.id!==r.id&&matchName(x.name)?.key===key&&x.date===date&&x.state.status!=='returned');
     if(dup.length){dres='warn';dsrc=`${dup.length} other report${dup.length>1?'s':''} for the same day`}
     else if(dt.getDay()===0){dres='warn';dsrc='Sunday'}
-    if(r.submittedAt){const lag=(new Date(r.submittedAt)-dt)/864e5;if(lag>2){dres=dres==='ok'?'warn':dres;dsrc+=` · submitted ${Math.floor(lag)} days later`}}
-  }
-  const sheetHas=key&&DATA.discipline[`${key}|${date}`];
-  C.push({f:'Date',claim:date||'—',src:dsrc+(sheetHas!=null?`<small>Discipline sheet already has ${fmtL(sheetHas)} for this day</small>`:'<small>Not in the discipline sheet yet</small>'),res:dres});
-  // working hours
-  C.push({f:'Working hours',claim:fmtL(r.claimed),src:r.claimed===sumParts?'Equals phone + meeting + Zoom + personal + WhatsApp':`Lines below add up to <b>${fmtL(sumParts)}</b> (${sumParts>r.claimed?'+':'−'}${fmtL(Math.abs(sumParts-r.claimed))})`,res:r.claimed===sumParts?'ok':'bad',total:true});
-  // phone
+    if(r.submittedAt){const lag=(new Date(r.submittedAt)-dt)/864e5;if(lag>2){dres=dres==='ok'?'warn':dres;dsrc+=` · sent ${Math.floor(lag)} days later`}}}
+  const sheetHas=key&&DATA.discipline&&DATA.discipline[`${key}|${date}`];
+  C.push({f:'Date',claim:date||'—',src:dsrc+(sheetHas!=null&&sheetHas!==undefined?`<small>Discipline sheet already has ${fmtL(sheetHas)} for this day</small>`:'<small>Not in the discipline sheet yet</small>'),res:dres});
+  C.push({f:'Working hours',claim:fmtL(r.claimed),src:r.claimed===sumParts?'Equals phone + meeting + Zoom + personal + WhatsApp':`Lines below add up to <b>${fmtL(sumParts)}</b> (${sumParts>r.claimed?'+':'−'}${fmtL(Math.abs(sumParts-r.claimed))})`,res:r.claimed===sumParts?'ok':'bad'});
   C.push({f:'Phone',k:'phone',claim:fmtL(r.phone),src:'No call-log source connected yet (Zoho / dialer)<small>HR confirms until the dialer export is connected</small>',res:r.phone?'pend':'ok'});
-  // meeting
   C.push({f:'Meeting',k:'meeting',claim:fmtL(r.meeting),src:'No meeting log in the sheets<small>HR confirms</small>',res:r.meeting?'pend':'ok'});
-  // zoom
-  const zr=key&&DATA.zoomReport[`${key}|${date}`]; const pzZ=DATA.personal.filter(p=>p.key===key&&p.date===date);
-  const pzMin=pzZ.reduce((a,p)=>a+p.min,0);
+  const zr=key&&DATA.zoomReport&&DATA.zoomReport[`${key}|${date}`],pzZ=(DATA.personal||[]).filter(p=>p.key===key&&p.date===date),pzMin=pzZ.reduce((a,p)=>a+p.min,0);
   let zsrc,zres;
-  if(!r.zoom){ if(zr&&zr.showed){zres='warn';zsrc=`None claimed, but the Zoom-Report tab has ${zr.showed} attended call${zr.showed>1?'s':''} this day`}else{zres='ok';zsrc='None claimed, none in the Zoom-Report tab'} }
+  if(!r.zoom){if(zr&&zr.showed){zres='warn';zsrc=`None claimed, but the Zoom-Report tab has ${zr.showed} attended call${zr.showed>1?'s':''} this day`}else{zres='ok';zsrc='None claimed, none in the Zoom-Report tab'}}
   else if(!zr&&!pzMin){zres='bad';zsrc='No call in the Zoom-Report or Personal Zoom/Call tab for this day'}
-  else{ const bits=[];if(zr)bits.push(`Zoom-Report: ${zr.showed}/${zr.calls} attended, ${zr.recorded} recorded`);if(pzMin)bits.push(`Personal Zoom tab: ${fmtL(pzMin)}`);
-    zres=(zr&&zr.recorded<zr.showed)?'warn':'ok'; zsrc=bits.join(' · ')+'<small>The Zoom log has no durations; exact minutes come once Zoom is connected</small>'}
-  if(r.zoomLinks&&r.zoom) zsrc+=`<small>${r.zoomLinks.split(/\n/).filter(Boolean).length} recording link(s) attached</small>`;
+  else{const b=[];if(zr)b.push(`Zoom-Report: ${zr.showed}/${zr.calls} attended, ${zr.recorded} recorded`);if(pzMin)b.push(`Personal Zoom tab: ${fmtL(pzMin)}`);zres=(zr&&zr.recorded<zr.showed)?'warn':'ok';zsrc=b.join(' · ')+'<small>The Zoom log has no durations; exact minutes come once Zoom is connected</small>'}
+  if(r.zoomLinks&&r.zoom)zsrc+=`<small>${String(r.zoomLinks).split(/\n/).filter(Boolean).length} recording link(s) attached</small>`;
   C.push({f:'Zoom call',k:'zoom',claim:fmtL(r.zoom),src:zsrc,res:zres});
-  // personal
   let psrc,pres;
-  if(!r.personal){psrc='None claimed';pres='ok'}
-  else if(pzMin){pres=Math.abs(pzMin-r.personal)<=10?'ok':'warn';psrc=`Personal Zoom/Call tab: ${pzZ.length} entr${pzZ.length>1?'ies':'y'}, ${fmtL(pzMin)}`}
-  else{pres='bad';psrc='Nothing in the Personal Zoom/Call tab for this day'}
+  if(!r.personal){psrc='None claimed';pres='ok'}else if(pzMin){pres=Math.abs(pzMin-r.personal)<=10?'ok':'warn';psrc=`Personal Zoom/Call tab: ${pzZ.length} entr${pzZ.length>1?'ies':'y'}, ${fmtL(pzMin)}`}else{pres='bad';psrc='Nothing in the Personal Zoom/Call tab for this day'}
   C.push({f:'Personal calls',k:'personal',claim:fmtL(r.personal),src:psrc,res:pres});
-  // whatsapp
-  const shots=getShots(r), waV=r.state.waVerified;
-  C.push({f:'WhatsApp calls',k:'whatsapp',claim:fmtL(r.whatsapp),src:waV!=null?`HR verified <b>${fmtL(waV)}</b> from ${shots.length} screenshot${shots.length===1?'':'s'}`:(r.whatsapp?`${shots.length?shots.length+' screenshot'+(shots.length>1?'s':'')+' to check':'<b>No screenshots attached</b>'}<small>Open the dial to verify</small>`:'None claimed'),res:!r.whatsapp?'ok':waV!=null?(waV>=r.whatsapp?'ok':'warn'):'pend',wa:true});
-  return {who,C,sumParts};
-}
-function acceptedMins(r,v){
-  const acc=r.state.acc||{}; let t=0;
-  v.C.filter(c=>c.k).forEach(c=>{
-    const on=acc[c.k]??defaultAcc(c);
-    if(!on) return;
-    t+= c.k==='whatsapp' ? (r.state.waVerified??0) : (r[c.k]||0);
-  });
-  return t;
+  const n=shotRefs(r).length,waV=r.state.waVerified;
+  C.push({f:'WhatsApp calls',k:'whatsapp',claim:fmtL(r.whatsapp),src:waV!=null?`HR verified <b>${fmtL(waV)}</b> from ${n} screenshot${n===1?'':'s'}`:(r.whatsapp?`${n?n+' screenshot'+(n>1?'s':'')+' to check':'<b>No screenshots attached</b>'}<small>Open the dial to read and verify them</small>`:'None claimed'),res:!r.whatsapp?'ok':waV!=null?(waV>=r.whatsapp?'ok':'warn'):'pend',wa:true});
+  return{who,C,sumParts};
 }
 const defaultAcc=c=>c.k==='whatsapp'?true:(c.res==='ok'||c.res==='pend'||c.res==='warn');
+function acceptedMins(r,v){const acc=r.state.acc||{};let t=0;v.C.filter(c=>c.k).forEach(c=>{if(!(acc[c.k]??defaultAcc(c)))return;t+=c.k==='whatsapp'?(r.state.waVerified??0):(r[c.k]||0)});return t}
 const RES={ok:['ok','✓ Verified'],bad:['bad','✕ Mismatch'],warn:['warn','! Check'],pend:['pend','HR to confirm']};
 
-/* ---------- verify view ---------- */
+/* =========================================================
+   Verify view
+   ========================================================= */
 let qFilter='pending';
 const statusOf=r=>r.state.status||'pending';
-function renderStats(){
-  const R=allReports(), day=dayStr();
-  const pend=R.filter(r=>statusOf(r)==='pending').length;
-  const flagged=R.filter(r=>statusOf(r)==='pending'&&verify(r).C.some(c=>c.res==='bad')).length;
-  const appr=R.filter(r=>statusOf(r)==='approved');
-  const reported=new Set(R.filter(r=>r.date===day).map(r=>matchName(r.name)?.key));
-  $('#vqCount').textContent=pend;
-  $('#stats').innerHTML=`
-   <div class="card stat hot" data-reveal><div class="k">To verify</div><div class="v">${pend}</div><div class="s">Reports waiting for you</div></div>
-   <div class="card stat ${flagged?'warn':''}" data-reveal><div class="k">With a mismatch</div><div class="v">${flagged}</div><div class="s">At least one line doesn't check out</div></div>
-   <div class="card stat" data-reveal><div class="k">Approved</div><div class="v">${appr.length}</div><div class="s">${fmt(appr.reduce((a,r)=>a+(r.state.accepted||0),0))} hrs accepted in total</div></div>
-   <div class="card stat ${ROSTER.length-reported.size?'warn':''}" data-reveal><div class="k">Not reported · ${day.slice(0,5)}</div><div class="v">${ROSTER.length-reported.size}</div><div class="s">of ${ROSTER.length} sales people</div></div>`;
-  $('#missingCard').innerHTML=`<div class="eyebrow">Reports for ${day}</div><div class="missing">${ROSTER.map(p=>`<span class="chip ${reported.has(p.key)?'ok':''}"><i></i>${esc(p.name)}</span>`).join('')}</div>`;
-}
 function dayStr(){const v=$('#dayPick').value;if(!v)return toDMY(new Date());const[y,m,d]=v.split('-');return `${d}/${m}/${y}`}
+function renderGate(kind){
+  $('#vqCount').textContent='·';
+  $('#verifyBody').innerHTML=kind==='down'?`<div class="card gate"><div class="eyebrow" style="justify-content:center">Connection</div><h3>Can't reach the Reports sheet</h3><p>The Apps Script endpoint didn't answer. Check that it's deployed for "Anyone", then refresh.</p><div class="actions" style="justify-content:center;margin-top:18px"><button class="btn primary" onclick="location.reload()">Try again</button></div></div>`
+  :`<div class="card gate"><div class="eyebrow" style="justify-content:center">HR only</div><h3>Enter the HR PIN</h3><p>Reports are stored in the Daily Reports sheet. Enter the PIN set in the Apps Script to see and verify them. Sales can submit reports without it.</p><form id="pinForm"><input class="in" id="pinIn" type="password" inputmode="numeric" autocomplete="off" placeholder="••••" required><button class="btn primary">Unlock</button></form></div>`;
+  const f=$('#pinForm');if(f)f.addEventListener('submit',async e=>{e.preventDefault();PIN=$('#pinIn').value.trim();store.set('hr3.pin',PIN);const st=await loadLive();if(st==='ok'){location.reload()}else toast(st==='pin'?'Wrong PIN':'Sheet not reachable')});
+}
+function renderStats(){
+  const R=allReports(),day=dayStr(),pend=R.filter(r=>statusOf(r)==='pending');
+  const flagged=pend.filter(r=>verify(r).C.some(c=>c.res==='bad')).length,appr=R.filter(r=>statusOf(r)==='approved');
+  const reported=new Set(R.filter(r=>r.date===day).map(r=>matchName(r.name)?.key));
+  const ros=roster();
+  $('#vqCount').textContent=pend.length;
+  $('#stats').innerHTML=`
+   <div class="card stat hot"><div class="k">To verify</div><div class="v">${pend.length}</div><div class="s">Reports waiting for you</div></div>
+   <div class="card stat ${flagged?'warn':''}"><div class="k">With a mismatch</div><div class="v">${flagged}</div><div class="s">At least one line doesn't check out</div></div>
+   <div class="card stat"><div class="k">Approved</div><div class="v">${appr.length}</div><div class="s">${fmt(appr.reduce((a,r)=>a+(r.state.accepted||0),0))} hrs accepted in total</div></div>
+   <div class="card stat ${ros.length-reported.size>0?'warn':''}"><div class="k">Not reported · ${day.slice(0,5)}</div><div class="v">${ros.length?ros.length-[...reported].filter(Boolean).length:'—'}</div><div class="s">${ros.length?'of '+ros.length+' sales people':'Roster loads from the sheets'}</div></div>`;
+  $('#missingCard').innerHTML=`<div class="eyebrow">Who reported on ${day}</div><div class="missing">${ros.length?ros.map(p=>`<span class="chip ${reported.has(p.key)?'ok':''}"><i></i>${esc(p.name)}</span>`).join(''):'<span class="note">The team list appears once the sheet data is connected.</span>'}</div>`;
+}
 function renderQueue(){
+  if(LIVE&&!liveOk)return;
   renderStats();
-  const R=allReports().filter(r=>qFilter==='all'||statusOf(r)===qFilter).sort((a,b)=>(b.submittedAt||'').localeCompare(a.submittedAt||''));
+  const R=allReports().filter(r=>qFilter==='all'||statusOf(r)===qFilter).sort((a,b)=>String(b.submittedAt||'').localeCompare(String(a.submittedAt||'')));
   if(!R.length){$('#queue').innerHTML=`<div class="empty">${qFilter==='pending'?'Nothing waiting. New reports show up here, already checked.':'No reports here yet.'}</div>`;return}
   $('#queue').innerHTML=R.map(r=>{
-    const v=verify(r), st=statusOf(r), acc=r.state.acc||{}, done=st!=='pending';
-    const accT=acceptedMins(r,v), bad=v.C.some(c=>c.res==='bad');
-    const ini=(v.who?.name||r.name||'?').slice(0,1).toUpperCase();
-    return `<article class="card rc ${done?'done':''}" data-id="${r.id}">
+    const v=verify(r),st=statusOf(r),acc=r.state.acc||{},done=st!=='pending',accT=acceptedMins(r,v),bad=v.C.some(c=>c.res==='bad');
+    const when=r.submittedAt?new Date(r.submittedAt).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'';
+    return `<article class="card rc ${done?'done':''}" data-id="${esc(r.id)}">
       <div class="rc-head">
-        <div class="rc-who"><div class="av">${esc(ini)}</div><div><h3>${esc(r.name||'Unknown')}</h3><p>${esc(r.designation||'')} · ${esc(r.date)} · via ${esc(r.source||'form')}${r.submittedAt?' · '+new Date(r.submittedAt).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):''}</p></div></div>
-        <div class="rc-totals">
-          <div class="tot ${r.claimed===v.sumParts?'':'bad'}"><span>Reported</span><b>${fmt(r.claimed)}</b></div>
-          <div class="tot"><span>Lines add up to</span><b>${fmt(v.sumParts)}</b></div>
-          <div class="tot ok"><span>${done&&st==='approved'?'Approved':'Accepting'}</span><b>${fmt(done&&st==='approved'?r.state.accepted:accT)}</b></div>
-        </div>
+        <div class="rc-who"><div class="av">${esc((v.who?.name||r.name||'?').slice(0,1).toUpperCase())}</div><div><h3>${esc(r.name||'Unknown')}</h3><p>${esc(r.designation||'')} · ${esc(r.date)} · via ${esc(r.source||'form')}${when?' · '+when:''}</p></div></div>
+        <div class="rc-totals"><div class="tot ${r.claimed===v.sumParts?'':'bad'}"><span>Reported</span><b>${fmt(r.claimed)}</b></div><div class="tot"><span>Lines add up to</span><b>${fmt(v.sumParts)}</b></div><div class="tot ok"><span>${st==='approved'?'Approved':'Accepting'}</span><b>${fmt(st==='approved'?r.state.accepted:accT)}</b></div></div>
       </div>
       <table class="fields"><tr><th>Line</th><th>Claimed</th><th>Checked against</th><th>Result</th><th>Accept</th></tr>
       ${v.C.map(c=>`<tr><td class="ln">${c.f}</td><td class="c">${esc(c.claim)}</td><td class="src">${c.src}</td><td><span class="res ${RES[c.res][0]}">${RES[c.res][1]}</span></td>
-        <td>${c.k?(c.wa&&r.whatsapp?`<button class="btn sm wa-btn" data-dial="${r.id}" ${done?'disabled':''}>⏱ ${r.state.waVerified!=null?fmtL(r.state.waVerified):'Verify'}</button>`:
-          (r[c.k]?`<label class="acc"><input type="checkbox" data-acc="${c.k}" data-id="${r.id}" ${(acc[c.k]??defaultAcc(c))?'checked':''} ${done?'disabled':''}>${fmtL(r[c.k])}</label>`:'<span style="color:var(--ink-3);font-size:12px">nothing to add</span>')):''}</td></tr>`).join('')}
+        <td>${c.k?(c.wa&&r.whatsapp?`<button class="btn sm" data-dial="${esc(r.id)}" ${done?'disabled':''}>⏱ ${r.state.waVerified!=null?fmtL(r.state.waVerified):'Verify'}</button>`
+        :(r[c.k]?`<label class="acc"><input type="checkbox" data-acc="${c.k}" data-id="${esc(r.id)}" ${(acc[c.k]??defaultAcc(c))?'checked':''} ${done?'disabled':''}>${fmtL(r[c.k])}</label>`:'<span style="color:var(--ink-3);font-size:12px">nothing to add</span>')):''}</td></tr>`).join('')}
       </table>
       ${r.raw?`<details class="rawd"><summary>Original WhatsApp message</summary><div class="raw">${esc(r.raw)}</div></details>`:''}
-      <div class="rc-foot">
-        ${done?`<span class="res ${st==='approved'?'ok':'warn'}">${st==='approved'?'Approved '+fmt(r.state.accepted)+' hrs':'Sent back'}</span><span class="hint">${r.state.at?new Date(r.state.at).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):''}</span><span class="sp"></span><button class="btn sm ghost" data-undo="${r.id}">Undo</button>`:
-        `<span class="hint">${bad?'Some lines don\'t check out. Accept only what you can prove.':'Everything checks out.'}${r.whatsapp&&r.state.waVerified==null?' WhatsApp time isn\'t verified yet.':''}</span><span class="sp"></span>
-         <button class="btn sm ghost" data-return="${r.id}">Send back</button>
-         <button class="btn sm primary" data-approve="${r.id}">Approve ${fmt(accT)} hrs <span class="arr">→</span></button>`}
-      </div></article>`}).join('');
+      <div class="rc-foot">${done?`<span class="res ${st==='approved'?'ok':'warn'}">${st==='approved'?'Approved '+fmt(r.state.accepted)+' hrs':'Sent back'}</span><span class="hint">${r.state.at?new Date(r.state.at).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):''}</span><span class="sp"></span><button class="btn sm ghost" data-undo="${esc(r.id)}">Undo</button>`
+        :`<span class="hint">${bad?"Some lines don't check out. Accept only what you can prove.":'Everything checks out.'}${r.whatsapp&&r.state.waVerified==null?" WhatsApp time isn't verified yet.":''}</span><span class="sp"></span><button class="btn sm ghost" data-return="${esc(r.id)}">Send back</button><button class="btn sm primary" data-approve="${esc(r.id)}">Approve ${fmt(accT)} hrs <span class="arr">→</span></button>`}</div>
+    </article>`}).join('');
 }
-$('#qTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;qFilter=b.dataset.f;$$('#qTabs button').forEach(x=>x.setAttribute('aria-selected',x===b));renderQueue()});
-$('#dayPick').addEventListener('change',renderStats);
-$('#queue').addEventListener('change',e=>{const i=e.target.closest('[data-acc]');if(!i)return;const r=allReports().find(x=>x.id===i.dataset.id);saveState(r.id,{acc:{...(r.state.acc||{}),[i.dataset.acc]:i.checked}});renderQueue()});
-$('#queue').addEventListener('click',e=>{
-  const t=e.target.closest('[data-dial],[data-approve],[data-return],[data-undo]');if(!t)return;
-  if(t.dataset.dial) return openDial(t.dataset.dial);
-  const id=t.dataset.approve||t.dataset.return||t.dataset.undo, r=allReports().find(x=>x.id===id);
-  if(t.dataset.approve){
-    if(r.whatsapp&&r.state.waVerified==null){toast('Verify the WhatsApp time on the dial first');openDial(id);return}
-    const v=verify(r);saveState(id,{status:'approved',accepted:acceptedMins(r,v),at:new Date().toISOString()});toast(`Approved. ${fmt(acceptedMins(r,v))} hrs will go into the discipline sheet.`)}
-  if(t.dataset.return){saveState(id,{status:'returned',at:new Date().toISOString()});toast('Sent back to the sales person')}
-  if(t.dataset.undo){saveState(id,{status:'pending',accepted:null,at:null})}
-  renderQueue();renderSheet();
-});
+function bindVerify(){
+  $('#qTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;qFilter=b.dataset.f;$$('#qTabs button').forEach(x=>x.setAttribute('aria-selected',x===b));renderQueue()});
+  $('#dayPick').value=isoToday();$('#dayPick').addEventListener('change',renderStats);
+  $('#queue').addEventListener('change',async e=>{const i=e.target.closest('[data-acc]');if(!i)return;const r=allReports().find(x=>x.id===i.dataset.id);await saveState(r.id,{acc:{...(r.state.acc||{}),[i.dataset.acc]:i.checked}});renderQueue()});
+  $('#queue').addEventListener('click',async e=>{
+    const t=e.target.closest('[data-dial],[data-approve],[data-return],[data-undo]');if(!t)return;
+    if(t.dataset.dial)return openDial(t.dataset.dial);
+    const id=t.dataset.approve||t.dataset.return||t.dataset.undo,r=allReports().find(x=>x.id===id);
+    if(t.dataset.approve){if(r.whatsapp&&r.state.waVerified==null){toast('Verify the WhatsApp time first');openDial(id);return}
+      const v=verify(r),a=acceptedMins(r,v);await saveState(id,{status:'approved',accepted:a,at:new Date().toISOString()});toast(`Approved: ${fmt(a)} hrs`)}
+    if(t.dataset.return){await saveState(id,{status:'returned',at:new Date().toISOString()});toast('Sent back')}
+    if(t.dataset.undo)await saveState(id,{status:'pending',accepted:null,at:null});
+    renderQueue();
+  });
+}
 
-/* ---------- WhatsApp dial ---------- */
-let dialId=null,dialMin=0,audio=null;
-function tick(){
-  try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();const t=audio.currentTime;
-    const o=audio.createOscillator(),g=audio.createGain(),f=audio.createBiquadFilter();
-    o.type='square';o.frequency.setValueAtTime(2400,t);o.frequency.exponentialRampToValueAtTime(900,t+.018);
-    f.type='highpass';f.frequency.value=700;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.16,t+.002);g.gain.exponentialRampToValueAtTime(.0001,t+.03);
-    o.connect(f);f.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+.035);}catch(e){}
-  try{navigator.vibrate&&navigator.vibrate(7)}catch(e){}
+/* =========================================================
+   WhatsApp verification dialog + OCR
+   ========================================================= */
+let dialId=null,ddPair=null,ocrFound={};
+ddPair=DialPair($('#ddPair'),{min:230,hr:150,max:12*60,onChange:v=>$('#ddVer').textContent=fmtL(v)});
+let tessP=null;
+function loadTess(){if(window.Tesseract)return Promise.resolve();if(tessP)return tessP;tessP=new Promise((res,rej)=>{const s=document.createElement('script');s.src=OCR_SRC;s.onload=res;s.onerror=()=>{tessP=null;rej(new Error('ocr'))};document.head.append(s)});return tessP}
+function durationsFrom(text){
+  const out=[],lines=text.split(/\n+/).map(l=>l.trim()).filter(Boolean);
+  for(const l of lines){
+    const low=l.toLowerCase();let m;
+    const re=/(?:(\d{1,2})\s*(?:hours?|hrs?|h)\b\.?\s*)?(\d{1,3})\s*(?:minutes?|mins?|min|m)\b\.?(?:\s*(\d{1,2})\s*(?:seconds?|secs?|sec|s)\b)?/g;
+    let found=false;
+    while((m=re.exec(low))){const mins=(+(m[1]||0))*60+(+m[2])+((+(m[3]||0))>=30?1:0);if(mins>0&&mins<600){out.push({mins,line:l,sure:true});found=true}}
+    const hOnly=low.match(/\b(\d{1,2})\s*(?:hours?|hrs?)\b(?!\s*\d)/);if(!found&&hOnly){out.push({mins:+hOnly[1]*60,line:l,sure:true});found=true}
+    const sOnly=low.match(/\b(\d{1,2})\s*(?:seconds?|secs?)\b/);if(!found&&sOnly){out.push({mins:+sOnly[1]>=30?1:0,line:l,sure:true});found=true}
+    if(!found&&!/\b(am|pm)\b/.test(low)&&/(call|voice|video|duration|outgoing|incoming)/.test(low)){
+      const c=low.match(/\b(\d{1,2}):(\d{2})(?::(\d{2}))?\b/);
+      if(c){const mins=c[3]!==undefined?(+c[1])*60+(+c[2])+(+c[3]>=30?1:0):(+c[1])+(+c[2]>=30?1:0);if(mins>0)out.push({mins,line:l,sure:false})}}
+  }
+  return out;
 }
-function drawDial(){
-  const m=dialMin%60, turns=Math.floor(dialMin/60), a=m/60*360;
-  let s=`<defs><linearGradient id="dg" x1="0" x2="1"><stop offset="0" stop-color="#B8A6F6"/><stop offset="1" stop-color="#30CB4B"/></linearGradient></defs>
-  <circle cx="150" cy="150" r="138" fill="#0C0E13" stroke="rgba(244,240,232,.12)"/>`;
-  for(let i=0;i<60;i++){const ang=(i/60)*Math.PI*2-Math.PI/2,big=i%5===0,r1=big?118:124,r2=132;const on=i<m||turns>0;
-    s+=`<line x1="${150+r1*Math.cos(ang)}" y1="${150+r1*Math.sin(ang)}" x2="${150+r2*Math.cos(ang)}" y2="${150+r2*Math.sin(ang)}" stroke="${on?'#30CB4B':'rgba(244,240,232,.25)'}" stroke-width="${big?3:1.5}" stroke-linecap="round" opacity="${on&&turns===0?1:on?.55:1}"/>`;
-    if(big) s+=`<text x="${150+104*Math.cos(ang)}" y="${150+104*Math.sin(ang)+4}" text-anchor="middle" font-size="11" fill="rgba(244,240,232,.45)" font-family="DM Sans">${i}</text>`;}
-  const R=88,ang=a*Math.PI/180-Math.PI/2,large=a>180?1:0;
-  if(m>0) s+=`<path d="M150 ${150-R} A${R} ${R} 0 ${large} 1 ${150+R*Math.cos(ang)} ${150+R*Math.sin(ang)}" fill="none" stroke="url(#dg)" stroke-width="10" stroke-linecap="round"/>`;
-  for(let i=0;i<Math.min(turns,12);i++){const aa=(i/12)*Math.PI*2-Math.PI/2;s+=`<circle cx="${150+70*Math.cos(aa)}" cy="${150+70*Math.sin(aa)}" r="4" fill="#30CB4B"/>`}
-  s+=`<g transform="rotate(${a} 150 150)"><line x1="150" y1="62" x2="150" y2="26" stroke="#F4F0E8" stroke-width="3" stroke-linecap="round"/><circle cx="150" cy="26" r="13" fill="#30CB4B" stroke="#0C0E13" stroke-width="3"/></g>`;
-  $('#dialSvg').innerHTML=s; $('#dialVal').textContent=fmt(dialMin); $('#ddVer').textContent=fmtL(dialMin); $('#dial').setAttribute('aria-valuenow',dialMin);
+async function ocrShot(key,url){
+  if(ocrFound[key])return ocrFound[key];
+  await loadTess();
+  const {data}=await window.Tesseract.recognize(url,'eng');
+  ocrFound[key]=durationsFrom(data.text||'').map(d=>({...d,on:d.sure}));
+  return ocrFound[key];
 }
-function setDial(n){n=Math.max(0,Math.min(720,Math.round(n)));if(n===dialMin)return;const steps=Math.abs(n-dialMin);dialMin=n;if(steps<=8)tick();else tick();drawDial()}
-let dragA=null,acc=0;
-const angAt=e=>{const r=$('#dial').getBoundingClientRect();return Math.atan2(e.clientY-(r.top+r.height/2),e.clientX-(r.left+r.width/2))*180/Math.PI};
-$('#dial').addEventListener('pointerdown',e=>{dragA=angAt(e);acc=0;$('#dial').setPointerCapture(e.pointerId);try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume()}catch(_){}});
-$('#dial').addEventListener('pointermove',e=>{if(dragA==null)return;let a=angAt(e),d=a-dragA;if(d>180)d-=360;if(d<-180)d+=360;dragA=a;acc+=d;
-  while(acc>=6){acc-=6;if(dialMin<720){dialMin++;tick()}} while(acc<=-6){acc+=6;if(dialMin>0){dialMin--;tick()}} drawDial()});
-['pointerup','pointercancel'].forEach(ev=>$('#dial').addEventListener(ev,()=>dragA=null));
-$('#dial').addEventListener('wheel',e=>{e.preventDefault();const st=e.shiftKey?5:1;setDial(dialMin+(e.deltaY<0?st:-st))},{passive:false});
-$('#dial').addEventListener('keydown',e=>{const map={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1,PageUp:5,PageDown:-5};if(map[e.key]){e.preventDefault();setDial(dialMin+map[e.key])}});
-$$('[data-step]').forEach(b=>b.addEventListener('click',()=>setDial(dialMin+ +b.dataset.step)));
+function ocrTotal(){let t=0;Object.values(ocrFound).forEach(a=>a.forEach(d=>{if(d.on)t+=d.mins}));return t}
+function renderOcrSum(){const any=Object.values(ocrFound).some(a=>a.length);$('#ocrSum').hidden=!any;const t=ocrTotal();$('#ocrTotal').textContent=fmtL(t);$('#ddRead').textContent=any?fmtL(t):'—'}
+async function renderShots(r){
+  const refs=shotRefs(r),box=$('#ddShots');
+  if(!refs.length){box.innerHTML='<p class="note" style="grid-column:1/-1">No screenshots yet. Add the ones they sent you, or send the report back.</p>';renderOcrSum();return}
+  box.innerHTML=refs.map((f,i)=>`<div class="shot" data-k="${esc(f.key)}"><div class="im"><img alt="WhatsApp screenshot ${i+1}"></div><div class="ocr"><div class="scan">Reading call times…</div></div></div>`).join('');
+  for(const f of refs){
+    const el=box.querySelector(`[data-k="${CSS.escape(f.key)}"]`);
+    const url=await shotUrl(f);if(!url){el.querySelector('.ocr').innerHTML='<span class="none">Could not load this screenshot</span>';continue}
+    el.querySelector('img').src=url;
+    ocrShot(f.key,url).then(list=>{
+      el.querySelector('.ocr').innerHTML=list.length?list.map((d,j)=>`<label><input type="checkbox" data-o="${esc(f.key)}" data-j="${j}" ${d.on?'checked':''}><b>${fmtL(d.mins)}</b><small>${esc(d.line)}</small></label>`).join('')+(list.some(d=>!d.sure)?'<span class="none" style="font-size:11px">Unticked: could be a clock time, check it</span>':''):'<span class="none">No call durations found. Read it yourself.</span>';
+      renderOcrSum();
+    }).catch(()=>{el.querySelector('.ocr').innerHTML='<span class="none">Screenshot reader unavailable offline. Read it yourself.</span>'});
+  }
+}
+$('#ddShots').addEventListener('click',e=>{const im=e.target.closest('.im');if(im)im.parentNode.classList.toggle('big')});
+$('#ddShots').addEventListener('change',e=>{const c=e.target.closest('[data-o]');if(!c)return;ocrFound[c.dataset.o][+c.dataset.j].on=c.checked;renderOcrSum()});
+$('#ocrApply').addEventListener('click',()=>{ddPair.set(ocrTotal());tick(true)});
 function openDial(id){
-  const r=allReports().find(x=>x.id===id);if(!r)return;dialId=id;
-  dialMin=r.state.waVerified??0;
-  $('#ddWho').textContent=`${r.name}, ${r.date}`;$('#ddMeta').textContent=`Claimed ${fmtL(r.whatsapp)} of WhatsApp calls. Add up the call durations in the screenshots and set the total on the dial.`;
-  $('#ddClaim').textContent=fmtL(r.whatsapp);
-  renderShots(r);drawDial();
+  const r=allReports().find(x=>x.id===id);if(!r)return;dialId=id;ocrFound={};
+  ddPair.set(r.state.waVerified??0);
+  $('#ddWho').textContent=`${r.name}, ${r.date}`;$('#ddMeta').textContent=`Claimed ${fmtL(r.whatsapp)} of WhatsApp calls. Durations found in the screenshots are listed under each one; tick the ones that are real calls, then check the total on the dials.`;
+  $('#ddClaim').textContent=fmtL(r.whatsapp);$('#ddRead').textContent='—';
+  renderShots(r);
   const d=$('#dialD');d.showModal();try{history.pushState({v:current,dlg:1},'')}catch(e){}
-  requestAnimationFrame(()=>d.classList.add('in'));setTimeout(()=>$('#dial').focus(),300);
+  requestAnimationFrame(()=>d.classList.add('in'));
 }
-function renderShots(r){const s=getShots(r);$('#ddShots').innerHTML=s.length?s.map((u,i)=>`<figure data-i="${i}"><img src="${u}" alt="WhatsApp call screenshot ${i+1}"></figure>`).join(''):'<p class="note" style="grid-column:1/-1">No screenshots yet. Add the ones they sent you, or send the report back.</p>'}
-$('#ddShots').addEventListener('click',e=>{const f=e.target.closest('figure');if(f)f.classList.toggle('big')});
-$('#dialClaim').addEventListener('click',()=>{const r=allReports().find(x=>x.id===dialId);setDial(r.whatsapp)});
-$('#dialSave').addEventListener('click',()=>{saveState(dialId,{waVerified:dialMin});closeDlg($('#dialD'));toast(`WhatsApp time verified: ${fmtL(dialMin)}`);renderQueue();renderSheet()});
-async function compress(file){return new Promise(res=>{const img=new Image();img.onload=()=>{const sc=Math.min(1,900/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=img.width*sc;c.height=img.height*sc;c.getContext('2d').drawImage(img,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.72))};img.onerror=()=>res(null);img.src=URL.createObjectURL(file)})}
-async function addShotsTo(id,files){const r=allReports().find(x=>x.id===id);const cur=store.get('hr2.shots.'+id,[]);for(const f of files){const u=await compress(f);if(u)cur.push(u)}store.set('hr2.shots.'+id,cur);renderShots(r);renderQueue()}
-const dd=$('#ddDrop');$('#ddFiles').addEventListener('change',e=>addShotsTo(dialId,e.target.files));
+$('#dialSave').addEventListener('click',async()=>{const v=ddPair.get();await saveState(dialId,{waVerified:v});closeDlg($('#dialD'));toast(`WhatsApp time verified: ${fmtL(v)}`);renderQueue()});
+async function compress(file){return new Promise(res=>{const img=new Image();img.onload=()=>{const sc=Math.min(1,1400/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=img.width*sc;c.height=img.height*sc;c.getContext('2d').drawImage(img,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.8))};img.onerror=()=>res(null);img.src=URL.createObjectURL(file)})}
+async function ddAdd(files){const urls=[];for(const f of files){const u=await compress(f);if(u)urls.push(u)}if(!urls.length)return;await addShots(dialId,urls);renderShots(allReports().find(x=>x.id===dialId));renderQueue()}
+const dd=$('#ddDrop');$('#ddFiles').addEventListener('change',e=>ddAdd(e.target.files));
 ['dragover','dragenter'].forEach(ev=>dd.addEventListener(ev,e=>{e.preventDefault();dd.classList.add('over')}));['dragleave','drop'].forEach(ev=>dd.addEventListener(ev,()=>dd.classList.remove('over')));
-dd.addEventListener('drop',e=>{e.preventDefault();addShotsTo(dialId,e.dataTransfer.files)});
+dd.addEventListener('drop',e=>{e.preventDefault();ddAdd(e.dataTransfer.files)});
 
-/* ---------- dialogs: Back closes ---------- */
+/* dialogs: Back / Esc / backdrop close */
 function closeDlg(d,fromPop){if(!d.open)return;d.classList.remove('in');setTimeout(()=>d.close(),300);if(!fromPop){try{history.back()}catch(e){}}}
 $$('dialog').forEach(d=>{d.addEventListener('click',e=>{if(e.target.closest('[data-close]')||e.target===d)closeDlg(d)});d.addEventListener('cancel',e=>{e.preventDefault();closeDlg(d)})});
 
-/* ---------- paste report ---------- */
+/* paste */
 $('#pasteBtn').addEventListener('click',()=>{const d=$('#pasteD');$('#pasteTxt').value='';d.showModal();try{history.pushState({v:current,dlg:1},'')}catch(e){}setTimeout(()=>$('#pasteTxt').focus(),50)});
-$('#pasteGo').addEventListener('click',()=>{const t=$('#pasteTxt').value.trim();if(!t){toast('Paste the report first');return}
+$('#pasteGo').addEventListener('click',async()=>{const t=$('#pasteTxt').value.trim();if(!t){toast('Paste the report first');return}
   const p=parseReport(t);if(!p.name){toast("Couldn't find a Name line");return}
-  const own=store.get('hr2.reports',[]);own.push({...p,id:'wa'+Date.now(),source:'WhatsApp message',submittedAt:new Date().toISOString(),shots:[]});store.set('hr2.reports',own);
-  closeDlg($('#pasteD'));qFilter='pending';$$('#qTabs button').forEach(x=>x.setAttribute('aria-selected',x.dataset.f==='pending'));show('verify',true);renderQueue();renderSheet();toast(`${p.name}'s report added and checked`)});
+  const rep={...p,id:'wa'+Date.now(),source:'WhatsApp message',submittedAt:new Date().toISOString()};
+  try{await submitReport(rep,[]);if(LIVE)await loadLive();}catch(e){toast('Could not save to the sheet');return}
+  closeDlg($('#pasteD'));qFilter='pending';$$('#qTabs button').forEach(x=>x.setAttribute('aria-selected',x.dataset.f==='pending'));show('verify',true);renderQueue();toast(`${p.name}'s report saved and checked`)});
 
-/* ---------- reports sheet ---------- */
-const COLS=['Submitted','Name','Designation','Date','Reported','Phone','Meeting','Zoom','Personal','WhatsApp','WA verified','Screens','Lines OK','Status','Accepted hrs','Reviewed'];
-function sheetRows(){return allReports().map(r=>{const v=verify(r),st=statusOf(r);return{r,v,st,cells:[
-  r.submittedAt?new Date(r.submittedAt).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'',v.who?.name||r.name,r.designation,r.date,fmt(r.claimed),fmt(r.phone),fmt(r.meeting),fmt(r.zoom),fmt(r.personal),fmt(r.whatsapp),
-  r.state.waVerified!=null?fmt(r.state.waVerified):'',getShots(r).length,`${v.C.filter(c=>c.res==='ok').length}/${v.C.length}`,st==='pending'?'To verify':st==='approved'?'Approved':'Sent back',st==='approved'?fmt(r.state.accepted):'',r.state.at?new Date(r.state.at).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'']}})}
-function renderSheet(){
-  const q=$('#sheetSearch').value.trim().toLowerCase(),fs=$('#sheetStatus').value;
-  const rows=sheetRows().filter(x=>(!fs||x.st===fs)&&(!q||x.cells.join(' ').toLowerCase().includes(q)));
-  $('#sheetTbl').innerHTML=`<tr>${COLS.map(c=>`<th>${c}</th>`).join('')}</tr>`+(rows.length?rows.map(x=>`<tr>${x.cells.map((c,i)=>`<td class="${i===1?'n':''}">${i===13?`<span class="res ${x.st==='approved'?'ok':x.st==='returned'?'warn':'pend'}">${c}</span>`:esc(c)}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${COLS.length}" style="text-align:center;color:var(--ink-3);padding:30px">No reports match.</td></tr>`);
-}
-$('#sheetSearch').addEventListener('input',renderSheet);$('#sheetStatus').addEventListener('change',renderSheet);
-$('#csvBtn').addEventListener('click',()=>{const rows=[COLS].concat(sheetRows().map(x=>x.cells));const csv=rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=`daily-reports-${toDMY(new Date()).replace(/\//g,'-')}.csv`;a.click();toast('CSV downloaded')});
-
-/* ---------- report form ---------- */
-$('#timeFields').innerHTML=FIELDS.map(([k,l,c])=>`<label class="fl"><span><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${c};margin-right:6px"></i>${l.replace(' calls','').replace(' call','')}</span><div class="hm"><input class="in" type="number" min="0" max="16" name="${k}_h" placeholder="0"><span>h</span><input class="in" type="number" min="0" max="59" name="${k}_m" placeholder="0"><span>m</span></div></label>`).join('');
-ROSTER.forEach(x=>{const o=document.createElement('option');o.value=x.name;o.textContent=x.name;$('#fName').append(o)});
-const isoToday=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
-$('#fDate').value=isoToday();$('#dayPick').value=isoToday();
+/* =========================================================
+   Report form (sales)
+   ========================================================= */
+const vals={};const pairs={};
+$('#trows').innerHTML=FIELDS.map(([k,l,c])=>`<div class="trow" data-k="${k}" style="--c:${c}"><div class="tl"><span>${l}</span><b data-v="${k}">0<small>h</small>00<small>m</small></b><button type="button" class="clr" data-clr="${k}">Reset</button></div><div class="dd-pair" data-p="${k}" style="gap:14px"></div></div>`).join('');
+FIELDS.forEach(([k])=>{vals[k]=0;pairs[k]=DialPair($(`[data-p="${k}"]`),{min:110,hr:78,max:16*60,onChange:v=>{vals[k]=v;const b=$(`[data-v="${k}"]`);b.innerHTML=`${Math.floor(v/60)}<small>h</small>${String(v%60).padStart(2,'0')}<small>m</small>`;b.closest('.trow').classList.toggle('has',v>0);live()}})});
+$('#trows').addEventListener('click',e=>{const b=e.target.closest('[data-clr]');if(b){pairs[b.dataset.clr].set(0);tick(true)}});
+function fillNames(){const s=$('#fName');const cur=s.value;s.innerHTML=roster().length?roster().map(x=>`<option>${esc(x.name)}</option>`).join(''):'<option value="">Type your name below</option>';
+  if(!roster().length){s.outerHTML='<input class="in" name="name" id="fName" required placeholder="Your full name">'}else if(cur)s.value=cur}
 let formShots=[];
-function formVals(){const f=new FormData($('#repForm'));const o={name:f.get('name'),designation:f.get('designation'),note:f.get('note'),zoomLinks:f.get('zoomLinks')};
-  const [y,m,d]=(f.get('date')||'').split('-');o.date=d?`${d}/${m}/${y}`:'';FIELDS.forEach(([k])=>o[k]=(+f.get(k+'_h')||0)*60+(+f.get(k+'_m')||0));o.claimed=FIELDS.reduce((a,[k])=>a+o[k],0);return o}
+function formVals(){const f=new FormData($('#repForm'));const o={name:f.get('name'),designation:f.get('designation'),note:f.get('note')||'',zoomLinks:f.get('zoomLinks')||''};
+  const [y,m,d]=(f.get('date')||'').split('-');o.date=d?`${d}/${m}/${y}`:'';FIELDS.forEach(([k])=>o[k]=vals[k]);o.claimed=FIELDS.reduce((a,[k])=>a+o[k],0);return o}
 const minTxt=m=>m?fmtL(m).replace('h ','hr ').replace(/m$/,'min'):'';
 function waText(o){return `Performer Details\n\nName - ${o.name}\nDesignation - ${o.designation}\nDate - ${o.date}\nWorking Hours: *${minTxt(o.claimed)||'0min'}*\nPhone - ${minTxt(o.phone)}\n\nMeeting - ${minTxt(o.meeting)}\nZoom call - ${minTxt(o.zoom)}\nPersonal calls - ${minTxt(o.personal)}\nWhatsApp calls - ${minTxt(o.whatsapp)}${o.note?`\nNote - ${o.note}`:''}`}
 function live(){const o=formVals();$('#liveTotal').innerHTML=`${Math.floor(o.claimed/60)}<small>h</small> ${String(o.claimed%60).padStart(2,'0')}<small>m</small>`;
   $('#liveStack').innerHTML=FIELDS.map(([k,,c])=>`<i style="width:${o.claimed?o[k]/o.claimed*100:0}%;background:${c}"></i>`).join('');
   $('#liveLegend').innerHTML=FIELDS.filter(([k])=>o[k]).map(([k,l,c])=>`<span><i style="background:${c}"></i>${l} ${fmtL(o[k])}</span>`).join('');
-  $('#livePreview').textContent=waText(o);}
-$('#repForm').addEventListener('input',live);live();
-$('#formFiles').addEventListener('change',async e=>{for(const f of e.target.files){const u=await compress(f);if(u)formShots.push(u)}$('#formShots').innerHTML=formShots.map(u=>`<img src="${u}" alt="screenshot">`).join('')});
+  $('#livePreview').textContent=waText(o)}
+$('#repForm').addEventListener('input',live);
+async function formAdd(files){for(const f of files){const u=await compress(f);if(u)formShots.push(u)}$('#formShots').innerHTML=formShots.map(u=>`<img src="${u}" alt="screenshot">`).join('')}
+$('#formFiles').addEventListener('change',e=>formAdd(e.target.files));
 const fd=$('#formDrop');['dragover','dragenter'].forEach(ev=>fd.addEventListener(ev,e=>{e.preventDefault();fd.classList.add('over')}));['dragleave','drop'].forEach(ev=>fd.addEventListener(ev,()=>fd.classList.remove('over')));
-fd.addEventListener('drop',async e=>{e.preventDefault();for(const f of e.dataTransfer.files){const u=await compress(f);if(u)formShots.push(u)}$('#formShots').innerHTML=formShots.map(u=>`<img src="${u}" alt="screenshot">`).join('')});
+fd.addEventListener('drop',e=>{e.preventDefault();formAdd(e.dataTransfer.files)});
 $('#copyRep').addEventListener('click',()=>navigator.clipboard?.writeText(waText(formVals())).then(()=>toast('Report copied')));
 $('#repForm').addEventListener('submit',async e=>{e.preventDefault();const o=formVals();
-  if(!o.claimed&&!o.note){toast('Add your hours or a leave note');return}
+  if(!o.name){toast('Add your name');return}
+  if(!o.claimed&&!o.note){toast('Add your time or a leave note');return}
   if(o.zoom>0&&!o.zoomLinks.trim()){toast('Add the recording link for your Zoom calls');return}
   if(o.whatsapp>0&&!formShots.length){toast('Add screenshots of your WhatsApp calls');return}
-  const id='f'+Date.now();
-  const rep={id,source:'Report form',submittedAt:new Date().toISOString(),name:o.name,designation:o.designation,date:o.date,claimed:o.claimed,phone:o.phone,meeting:o.meeting,zoom:o.zoom,personal:o.personal,whatsapp:o.whatsapp,note:o.note,zoomLinks:o.zoomLinks,shots:[]};
-  if(CONFIG.reportEndpoint){try{await fetch(CONFIG.reportEndpoint,{method:'POST',mode:'no-cors',body:JSON.stringify({...rep,shots:formShots})})}catch(err){}}
-  const own=store.get('hr2.reports',[]);own.push(rep);if(!store.set('hr2.reports',own))return;store.set('hr2.shots.'+id,formShots);
-  formShots=[];$('#formShots').innerHTML='';$('#repForm').reset();$('#fDate').value=isoToday();live();renderQueue();renderSheet();
-  toast('Report submitted. HR will check it.');});
+  const btn=$('#submitBtn');btn.disabled=true;
+  const rep={id:'f'+Date.now(),source:'Report form',submittedAt:new Date().toISOString(),...o};
+  try{await submitReport(rep,formShots)}catch(err){btn.disabled=false;toast('Could not send. Check your connection and try again.');return}
+  btn.disabled=false;formShots=[];$('#formShots').innerHTML='';$('#repForm').reset();$('#fDate').value=isoToday();FIELDS.forEach(([k])=>pairs[k].set(0));live();
+  if(!LIVE)renderQueue();toast(LIVE?'Report sent to HR. Thank you!':'Report saved (demo mode)');});
 
-/* ---------- router ---------- */
-const ORDER=['verify','sheet','report'];let current=null;
+/* =========================================================
+   Router + chrome
+   ========================================================= */
+const ORDER=['verify','report'];let current=null;
 function show(v,push){if(!ORDER.includes(v))v='verify';if(v===current)return;const pi=ORDER.indexOf(current),ni=ORDER.indexOf(v),next=$('#v-'+v);
   $$('.view').forEach(el=>{if(el!==next)el.classList.remove('on')});next.classList.toggle('from-left',pi>ni);void next.offsetWidth;next.classList.remove('from-left');next.classList.add('on');next.scrollTop=0;
   $$('#sidenav a').forEach(a=>a.dataset.view===v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));$('#crumb').textContent=next.dataset.title;current=v;
   if(push){try{history.pushState({v},'','#'+v)}catch(e){try{history.pushState({v},'')}catch(_){}}}}
 document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;const v=a.getAttribute('href').slice(1);if(!ORDER.includes(v))return;e.preventDefault();show(v,true)});
 addEventListener('popstate',e=>{const open=$$('dialog').find(d=>d.open);if(open){closeDlg(open,true);return}show((e.state&&e.state.v)||location.hash.slice(1)||'verify',false)});
-addEventListener('keydown',e=>{if(e.target.closest('input,textarea,select,[role=slider]')||$$('dialog').some(d=>d.open))return;const i=ORDER.indexOf(current);if(e.key==='ArrowRight'&&i<ORDER.length-1)show(ORDER[i+1],true);if(e.key==='ArrowLeft'&&i>0)show(ORDER[i-1],true)});
-
-/* ---------- split + reveal ---------- */
 $$('.split').forEach(h=>{const walk=n=>{[...n.childNodes].forEach(c=>{if(c.nodeType===3){const f=document.createDocumentFragment();c.textContent.split(/(\s+)/).forEach(t=>{if(!t)return;if(/^\s+$/.test(t)){f.append(t);return}const w=document.createElement('span');w.className='w';const s=document.createElement('span');s.textContent=t;w.append(s);f.append(w)});c.replaceWith(f)}else if(c.nodeType===1&&!c.classList.contains('w'))walk(c)})};walk(h);h.querySelectorAll('.w>span').forEach((s,i)=>s.style.transitionDelay=(.08+i*.07)+'s')});
 $$('.view').forEach(v=>v.querySelectorAll('[data-reveal]').forEach((el,i)=>el.style.transitionDelay=(.2+i*.08)+'s'));
 const hr=new Date().getHours();$('#greet').textContent=`${hr<12?'Good morning':hr<17?'Good afternoon':'Good evening'}, HR team · ${new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'})}`;
-
-/* ---------- cursor ---------- */
 const cur=$('#cur');if(matchMedia('(pointer:fine)').matches&&!matchMedia('(prefers-reduced-motion:reduce)').matches){let cx=0,cy=0,x=0,y=0;addEventListener('pointermove',e=>{cx=e.clientX;cy=e.clientY;const t=e.target.closest('[data-cursor]');cur.classList.toggle('big',!!t);cur.textContent=t?t.dataset.cursor:''});(function loop(){x+=(cx-x)*.22;y+=(cy-y)*.22;cur.style.left=x+'px';cur.style.top=y+'px';requestAnimationFrame(loop)})()}else cur.style.display='none';
 
-/* ---------- boot ---------- */
+/* =========================================================
+   Boot
+   ========================================================= */
 (async()=>{
-  if(/^https?:$/.test(location.protocol))try{const r=await fetch('data.json',{cache:'no-store'});if(r.ok){const j=await r.json();if(j&&j.roster){Object.assign(DATA,j);$('#syncTxt').textContent='Live data from the automation.'}}}catch(e){}
-  if(!DATA.roster.length) $('#syncTxt').textContent='No team data yet. Waiting for data.json from the automation.';
-  else if(DATA.snapshot&&/Loading/.test($('#syncTxt').textContent)) $('#syncTxt').textContent='Checks run against the sheets as of '+DATA.snapshot+'.';
-  renderQueue();renderSheet();
-  const start=location.hash.slice(1);try{history.replaceState({v:ORDER.includes(start)?start:'verify'},'')}catch(e){}
+  $('#fDate').value=isoToday();
+  let st='ok';
+  if(LIVE){
+    $('#syncHead').textContent='Connected';$('#syncDot').style.background='var(--acid)';
+    $('#syncTxt').textContent='Reports are saved to the Daily Reports sheet.';
+    $('#formNote').textContent='Your report goes straight to HR in the Daily Reports sheet, with screenshots saved to Drive.';
+    st=await loadLive();
+    if(st==='down'){$('#syncHead').textContent='Offline';$('#syncDot').style.background='var(--coral)';$('#syncTxt').textContent="Can't reach the Daily Reports sheet."}
+  }else{
+    $('#syncTxt').textContent=(roster().length?`Checks use the sheets as of ${DATA.snapshot}. `:'No team data yet. ')+'Reports are kept in this browser until the sheet is connected.';
+    $('#formNote').textContent='Demo mode: reports stay in this browser until the Daily Reports sheet is connected.';
+  }
+  fillNames();live();bindVerify();
+  if(LIVE&&st!=='ok')renderGate(st);else renderQueue();
+  const start=(window.HR_START||location.hash||'').replace('#','');
+  try{history.replaceState({v:ORDER.includes(start)?start:'verify'},'')}catch(e){}
   setTimeout(()=>{$('#curtain').classList.add('lift');show(ORDER.includes(start)?start:'verify',false)},matchMedia('(prefers-reduced-motion:reduce)').matches?0:850);
 })();
 })();

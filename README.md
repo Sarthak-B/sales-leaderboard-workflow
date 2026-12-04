@@ -2,38 +2,40 @@
 
 The reporting and cross-verification desk for the FlexiFunnels sales team.
 
-The leaderboard itself stays in the **Working Hours Discipline Leaderboard – Sales** Google Sheet. This dashboard only collects daily reports, checks every claimed line against the sheets HR already keeps, and passes HR-accepted hours on, so the sheet and its leaderboard update on their own.
+The leaderboard itself stays in the **Working Hours Discipline Leaderboard – Sales** Google Sheet. This desk collects the daily Performer Details reports, checks every claimed line against the sheets HR already keeps, and records what HR accepts.
 
-## What's here
+## Files
 
 | File | What it is |
 |---|---|
-| `index.html` | The dashboard: one self-contained page (logo, styles and scripts included) |
-| `embed.html` | Paste-once loader for a FlexiFunnels custom HTML element. It pulls the latest `index.html` from `main` on every page load. |
-| `data.example.json` | The shape of the `data.json` the automation writes. Names in it are fictional. |
+| `index.html` | The dashboard: one self-contained page |
+| `embed.html` | Paste-once loader for a FlexiFunnels custom HTML element. It pulls the latest `index.html` from `main` on every load, and holds the `HR_ENDPOINT` URL. |
+| `apps-script/Code.gs` | Backend: stores reports in the Daily Reports sheet and screenshots in Drive, and serves the cross-check data |
+| `apps-script/SETUP.md` | 10-minute setup for HR |
+| `data.example.json` | Shape of the cross-check data (fictional names) |
 
 ## Views
 
-- **Verify reports (HR):** each report is checked line by line:
+**Verify reports (HR, PIN-protected)**
+- Each report is checked line by line:
   - Name and designation against the roster
-  - Date: valid, not a duplicate, not too late, and whether the discipline sheet already has that day
+  - Date: valid, duplicates, lateness, and the discipline sheet's value for that day
   - Working hours against the sum of the lines
   - Zoom calls against the Zoom-Report and Personal Zoom/Call tabs
   - Personal calls against the Personal Zoom/Call tab
-  - Phone and meeting: HR confirms (until a dialer export is connected)
-  - WhatsApp calls: HR checks the screenshots and sets the verified time on a clock dial that ticks and vibrates as it turns
+  - Phone and meeting: HR confirms
+- For WhatsApp calls, the screenshots are read automatically (OCR, i.e. text recognition, done in the browser with Tesseract.js). Durations like "Voice call 18 min" are listed and summed, and HR confirms the total on hour and minute dials.
+- HR toggles which lines to accept, then approves or sends the report back.
+- HR can paste a WhatsApp "Performer Details" message, and it's saved as a report.
 
-  HR toggles which lines to accept, then approves or sends the report back. HR can also paste a WhatsApp "Performer Details" message, and it's read into a report.
-- **Reports sheet:** one row per report, with claimed vs verified values. Filterable and exportable as CSV. Mirrors the Daily Reports Google Sheet.
-- **Submit daily report (sales):** the Performer Details form. The total adds itself up, Zoom time needs recording links, and WhatsApp time needs screenshots.
+**Submit daily report (sales)**
+- Each type of time (phone, meeting, Zoom, personal, WhatsApp) has its own row with an hour dial and a minute dial. They tick as they turn and vibrate on phones (Android: vibration pulses; iPhone on iOS 18+: system haptic tap).
+- The total adds itself up. Zoom time needs recording links, and WhatsApp time needs screenshots.
 
-## Data
+## Privacy
 
-The page loads `data.json` (same folder) at start. **`data.json` is git-ignored on purpose:** this repo is public, and it contains people's names and working hours. Serve it from private hosting or have the automation deliver it, never commit it.
+This repo is public, so it contains **no team data**. Reports and the cross-check data live in HR's Google Sheet and are only served with the HR PIN. The endpoint URL lives in the FlexiFunnels embed, not in this repo.
 
-Until the endpoint is set, reports are saved in the browser (demo mode). To go live, set `CONFIG.reportEndpoint` in `index.html` to the Apps Script web-app URL that appends rows to the Daily Reports sheet.
+## Next
 
-## Coming next
-
-1. Apps Script bridge (runs under the HR account, which has view access): mirrors the discipline and Zoom sheets, and receives reports into the Daily Reports sheet.
-2. GitHub Actions + Playwright agent: reads Zoom call durations, builds `data.json`, and writes accepted hours into the FLEXI DISCIPLINE tab (needs edit access to that sheet).
+GitHub Actions + Playwright agent: read real Zoom call durations, and write HR-approved hours into the FLEXI DISCIPLINE tab (needs edit access to that sheet).

@@ -12,6 +12,8 @@
 <style>@keyframes hrdspin{to{transform:rotate(360deg)}}</style>
 <script>
 (function () {
+  // Paste the Apps Script web-app URL (ends in /exec) between the quotes. Leave empty for demo mode.
+  var HR_ENDPOINT = '';
   var OWNER = 'Sarthak-B', REPO = 'sales-leaderboard-workflow', BRANCH = 'main', FILE = 'index.html';
   var frame = document.getElementById('hrd-frame'), msg = document.getElementById('hrd-msg');
 
@@ -20,6 +22,9 @@
   var rawUrl = 'https://raw.githubusercontent.com/' + OWNER + '/' + REPO + '/' + BRANCH + '/' + FILE;
 
   function load(html) {
+    // Hand the endpoint and the page's #view (e.g. yourpage#report for the sales team) to the dashboard.
+    var boot = '<script>window.HR_ENDPOINT=' + JSON.stringify(HR_ENDPOINT) + ';window.HR_START=' + JSON.stringify(location.hash || '') + ';<\/script>';
+    html = html.replace('<head>', '<head>' + boot);
     frame.onload = function () { frame.style.opacity = 1; msg.style.display = 'none'; };
     frame.srcdoc = html;
   }
