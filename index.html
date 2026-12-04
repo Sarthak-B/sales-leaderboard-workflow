@@ -1171,9 +1171,11 @@ pinIns.forEach((inp,i)=>{
 const pinForm=$('#pinForm');
 pinForm.addEventListener('submit',async e=>{e.preventDefault();const v=pinVal();if(v.length<pinIns.length||pinGo.classList.contains('busy'))return;
   pinGo.classList.add('busy');pinGo.querySelector('.pg-t').textContent='Checking…';$('#pinSub').classList.remove('err');
-  let j=null;try{j=await apiGet({action:'auth',pin:v})}catch(err){}
-  if(j&&j.ok){PIN=v;pinStore.set(PIN);pinGo.classList.remove('busy');pinGo.classList.add('done');pinGo.querySelector('.pg-t').textContent='Unlocked';pinD.classList.add('ok');try{tick()}catch(e){}
-    setTimeout(()=>{closeDlg(pinD);unlockDesk()},650);return}
+  PIN=v;const st=await loadLive();   // one request: checks the PIN and brings the reports
+  const j=st==='ok'?{ok:true}:{ok:false,error:st==='pin'?'pin':'down'};
+  if(j.ok){pinStore.set(PIN);pinGo.classList.remove('busy');pinGo.classList.add('done');pinGo.querySelector('.pg-t').textContent='Unlocked';pinD.classList.add('ok');try{tick()}catch(e){}
+    setTimeout(()=>{closeDlg(pinD);enableLock();showVerify();toast('HR desk unlocked')},650);return}
+  PIN='';
   pinGo.classList.remove('busy');pinGo.querySelector('.pg-t').textContent='Unlock';pinD.classList.remove('bad');void pinD.offsetWidth;pinD.classList.add('bad');try{navigator.vibrate&&navigator.vibrate([30,40,30])}catch(e){}
   $('#pinSub').classList.add('err');$('#pinSub').textContent=j&&j.error==='pin'?'Wrong PIN. Try again.':"Couldn't reach the sheet. Check the connection.";
   pinIns.forEach(i=>{i.value='';i.classList.remove('f')});setTimeout(()=>pinIns[0].focus(),50)});
