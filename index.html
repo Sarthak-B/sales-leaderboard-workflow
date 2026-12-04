@@ -890,7 +890,7 @@ const cur=$('#cur');if(matchMedia('(pointer:fine)').matches&&!matchMedia('(prefe
 
 /* ---------- boot ---------- */
 (async()=>{
-  if(location.protocol!=='file:')try{const r=await fetch('data.json',{cache:'no-store'});if(r.ok){const j=await r.json();if(j&&j.roster){Object.assign(DATA,j);$('#syncTxt').textContent='Live data from the automation.'}}}catch(e){}
+  if(/^https?:$/.test(location.protocol))try{const r=await fetch('data.json',{cache:'no-store'});if(r.ok){const j=await r.json();if(j&&j.roster){Object.assign(DATA,j);$('#syncTxt').textContent='Live data from the automation.'}}}catch(e){}
   if(!DATA.roster.length) $('#syncTxt').textContent='No team data yet. Waiting for data.json from the automation.';
   else if(DATA.snapshot&&/Loading/.test($('#syncTxt').textContent)) $('#syncTxt').textContent='Checks run against the sheets as of '+DATA.snapshot+'.';
   renderQueue();renderSheet();

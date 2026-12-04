@@ -9,6 +9,7 @@ The leaderboard itself stays in the **Working Hours Discipline Leaderboard – S
 | File | What it is |
 |---|---|
 | `index.html` | The dashboard: one self-contained page (logo, styles and scripts included) |
+| `embed.html` | Paste-once loader for a FlexiFunnels custom HTML element. It pulls the latest `index.html` from `main` on every page load. |
 | `data.example.json` | The shape of the `data.json` the automation writes. Names in it are fictional. |
 
 ## Views
