@@ -1,0 +1,15 @@
+{
+  "snapshot": "4 Dec 2026, 1:48 PM",
+  "roster": [
+    { "key": "asha", "name": "Asha", "designation": "BDA" },
+    { "key": "rohan", "name": "Rohan", "designation": "BDA" }
+  ],
+  "aliases": { "asha verma": "asha" },
+  "discipline": { "asha|03/12/2026": 327 },
+  "zoomReport": { "rohan|03/12/2026": { "calls": 2, "showed": 2, "recorded": 2 } },
+  "zoomSince": "16/10/2026",
+  "personal": [
+    { "date": "03/12/2026", "key": "rohan", "min": 60, "rec": true, "type": "Personal Zoom", "raw": "1hr" }
+  ],
+  "seedReports": []
+}
