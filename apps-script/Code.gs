@@ -36,7 +36,7 @@ const CFG = {
 
 const COLS = ['ID', 'Submitted at', 'Source', 'Name', 'Designation', 'Date', 'Reported (min)', 'Phone (min)', 'Meeting (min)',
   'Zoom (min)', 'Personal (min)', 'WhatsApp (min)', 'Note', 'Zoom links', 'Screenshot IDs', 'Original message',
-  'Status', 'WA verified (min)', 'Accepted lines', 'Accepted (min)', 'Accepted (h:mm)', 'Reviewed at'];
+  'Status', 'WA verified (min)', 'Accepted lines', 'Accepted (min)', 'Accepted (h:mm)', 'Reviewed at', 'Synced'];
 
 /* ---------------- HTTP ---------------- */
 function doGet(e) {
@@ -82,6 +82,9 @@ function reportsSheet() {
     sh = ss.insertSheet(CFG.REPORTS_TAB);
     sh.getRange(1, 1, 1, COLS.length).setValues([COLS]).setFontWeight('bold').setBackground('#0C0E13').setFontColor('#30CB4B');
     sh.setFrozenRows(1);
+  } else if (sh.getLastColumn() < COLS.length) {
+    // Older sheet: add any new columns (e.g. "Synced", written by the GitHub sync agent)
+    sh.getRange(1, 1, 1, COLS.length).setValues([COLS]).setFontWeight('bold').setBackground('#0C0E13').setFontColor('#30CB4B');
   }
   return sh;
 }
@@ -94,7 +97,7 @@ function submit(r, shots) {
   const shotIds = saveShots(id, shots);
   reportsSheet().appendRow([id, "'" + (r.submittedAt || new Date().toISOString()), r.source || 'Report form', r.name, r.designation || '', "'" + (r.date || ''),
     n(r.claimed), n(r.phone), n(r.meeting), n(r.zoom), n(r.personal), n(r.whatsapp), r.note || '', r.zoomLinks || '',
-    shotIds.join(','), r.raw || '', 'pending', '', '', '', '', '']);
+    shotIds.join(','), r.raw || '', 'pending', '', '', '', '', '', '']);
   return { ok: true, id: id };
 }
 
@@ -116,6 +119,7 @@ function update(id, patch) {
     f.sh.getRange(f.row, c('Accepted (min)')).setValue(a);
     f.sh.getRange(f.row, c('Accepted (h:mm)')).setValue(a === '' ? '' : "'" + hm(a));
   }
+  if (patch.status === 'pending') f.sh.getRange(f.row, c('Synced')).setValue('');
   if ('at' in patch) f.sh.getRange(f.row, c('Reviewed at')).setValue(patch.at ? "'" + patch.at : '');
   return { ok: true };
 }

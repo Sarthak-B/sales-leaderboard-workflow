@@ -12,6 +12,9 @@ The leaderboard itself stays in the **Working Hours Discipline Leaderboard – S
 | `embed.html` | Paste-once loader for a FlexiFunnels custom HTML element. It pulls the latest `index.html` from `main` on every load, and holds the `HR_ENDPOINT` URL. |
 | `apps-script/Code.gs` | Backend: stores reports in the Daily Reports sheet and screenshots in Drive, and serves the cross-check data |
 | `apps-script/SETUP.md` | 10-minute setup for HR |
+| `agent/sync_discipline.py` | GitHub agent: writes HR-approved hours from Daily Reports into the FLEXI DISCIPLINE tab (Google service account) |
+| `agent/SERVICE_ACCOUNT.md` | Service-account setup, sharing and GitHub secrets |
+| `.github/workflows/sync-discipline.yml` | Runs the agent every 30 min, 8:30 am–10 pm IST, Mon–Sat (dry run until `SYNC_WRITE=true`) |
 | `data.example.json` | Shape of the cross-check data (fictional names) |
 
 ## Views
@@ -38,4 +41,4 @@ This repo is public, so it contains **no team data**. Reports and the cross-chec
 
 ## Next
 
-GitHub Actions + Playwright agent: read real Zoom call durations, and write HR-approved hours into the FLEXI DISCIPLINE tab (needs edit access to that sheet).
+Playwright step for real Zoom call durations (needs the Zoom login), added to the same agent.
