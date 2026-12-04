@@ -774,7 +774,8 @@ function Wheel(host,{count,loop,item,rows,fmt,onChange}){
   const up=()=>{if(dragY==null)return;dragY=null;host.classList.remove('drag');host.scrollTo({top:idx()*item,behavior:'smooth'})};
   host.addEventListener('pointerup',up);host.addEventListener('pointercancel',up);
   host.addEventListener('wheel',()=>audio(),{passive:true});host.addEventListener('touchstart',()=>audio(),{passive:true});
-  host.addEventListener('keydown',e=>{const m={ArrowUp:-1,ArrowDown:1,PageUp:-5,PageDown:5};if(m[e.key]){e.preventDefault();audio();host.scrollTo({top:(idx()+m[e.key])*item,behavior:'smooth'})}});
+  let kb=null,kbT=0;
+  host.addEventListener('keydown',e=>{const m={ArrowUp:-1,ArrowDown:1,PageUp:-5,PageDown:5};if(m[e.key]){e.preventDefault();audio();kb=(kb??idx())+m[e.key];if(!loop)kb=Math.max(0,Math.min(count-1,kb));host.scrollTo({top:kb*item,behavior:'smooth'});clearTimeout(kbT);kbT=setTimeout(()=>kb=null,600)}});
   items.forEach((el,i)=>el.addEventListener('click',()=>{if(dragY==null)host.scrollTo({top:i*item,behavior:'smooth'})}));
   let pending=null;
   function apply(v){silent=true;host.scrollTop=(mid+v)*item;paint();requestAnimationFrame(()=>requestAnimationFrame(()=>{silent=false}))}
