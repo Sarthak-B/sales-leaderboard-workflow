@@ -29,7 +29,9 @@ const CFG = {
   SHOTS_FOLDER: 'HR Reporting Desk – WhatsApp screenshots',
   LOOKBACK_DAYS: 75,
   DESIGNATION: 'BDA',
-  ALIASES: { 'deepesh ahirwar': 'deepesh', 'mohit rawat': 'mohit', 'shekhar gupta': 'shekhar' }
+  // Full names people write in reports → the short name used in the discipline sheet.
+  // Add your team here after pasting (keep real names out of the public GitHub copy), e.g. { 'asha verma': 'asha' }
+  ALIASES: {}
 };
 
 const COLS = ['ID', 'Submitted at', 'Source', 'Name', 'Designation', 'Date', 'Reported (min)', 'Phone (min)', 'Meeting (min)',
