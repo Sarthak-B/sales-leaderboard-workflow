@@ -12,7 +12,7 @@ Do this once, signed in with the **HR Google account**: the one that can open bo
 2. Google asks for permission: approve it. The script needs to read the two HR sheets, write this sheet, and save screenshots to Drive.
 3. Open **Execution log**. It prints the **HR PIN**, for example `HR PIN: 4821`. To choose your own, go to **Project Settings → Script properties** and edit `HR_PIN`.
 
-A **Daily Reports** tab now exists in the sheet.
+Setup builds and formats the sheet for you: a **Daily Reports** tab with every column the dashboard and the sync agent use (header notes, number formats, a Status dropdown, colour rules, a filter, a frozen header) and a **How this sheet works** tab. Running `setup` again is safe; it re-applies the layout without touching the rows.
 
 ## 3. Deploy as a web app
 1. Click **Deploy → New deployment → Select type: Web app**.

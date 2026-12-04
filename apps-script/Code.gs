@@ -79,15 +79,143 @@ function reportsSheet() {
   const ss = SpreadsheetApp.getActive();
   let sh = ss.getSheetByName(CFG.REPORTS_TAB);
   if (!sh) {
-    sh = ss.insertSheet(CFG.REPORTS_TAB);
-    sh.getRange(1, 1, 1, COLS.length).setValues([COLS]).setFontWeight('bold').setBackground('#0C0E13').setFontColor('#30CB4B');
-    sh.setFrozenRows(1);
+    sh = ss.insertSheet(CFG.REPORTS_TAB, 0);
+    sh.getRange(1, 1, 1, COLS.length).setValues([COLS]);
+    formatReportsSheet(sh);
   } else if (sh.getLastColumn() < COLS.length) {
     // Older sheet: add any new columns (e.g. "Synced", written by the GitHub sync agent)
-    sh.getRange(1, 1, 1, COLS.length).setValues([COLS]).setFontWeight('bold').setBackground('#0C0E13').setFontColor('#30CB4B');
+    sh.getRange(1, 1, 1, COLS.length).setValues([COLS]);
+    formatReportsSheet(sh);
   }
   return sh;
 }
+
+/* ---------------- Sheet layout (run by setup) ---------------- */
+// Column groups, by header name, so the layout follows COLS if columns are added later.
+const COL_INFO = {
+  'ID': [150, 'Unique report ID. Written by the dashboard; used to update the row. Do not edit.'],
+  'Submitted at': [165, 'When the report was sent (ISO time, IST offset).'],
+  'Source': [130, 'Report form, or WhatsApp message pasted by HR.'],
+  'Name': [150, 'As typed by the sales person. Matched to the discipline sheet by first name or NAME_ALIASES.'],
+  'Designation': [100, ''],
+  'Date': [100, 'The working day the report is for (dd/mm/yyyy, stored as text).'],
+  'Reported (min)': [105, 'Total the sales person claimed, in minutes.'],
+  'Phone (min)': [95, ''], 'Meeting (min)': [105, ''], 'Zoom (min)': [95, ''], 'Personal (min)': [105, ''], 'WhatsApp (min)': [115, ''],
+  'Note': [180, 'Leave / half day / event note.'],
+  'Zoom links': [220, 'Recording links, one per line.'],
+  'Screenshot IDs': [160, 'Drive file IDs of the WhatsApp screenshots (folder: HR Reporting Desk – WhatsApp screenshots).'],
+  'Original message': [260, 'The WhatsApp "Performer Details" text, when HR pasted one.'],
+  'Status': [105, 'pending → approved or returned. Set by HR in the dashboard.'],
+  'WA verified (min)': [125, 'WhatsApp minutes HR confirmed on the wheels.'],
+  'Accepted lines': [170, 'Which lines HR accepted (JSON).'],
+  'Accepted (min)': [115, 'Hours HR approved, in minutes. This is what the sync agent writes to the discipline sheet.'],
+  'Accepted (h:mm)': [115, 'Same as Accepted (min), readable.'],
+  'Reviewed at': [165, 'When HR approved or sent it back.'],
+  'Synced': [230, 'Written by the GitHub sync agent: "synced <time>", "already in sheet" or "conflict: …". Clear it to make the agent try again.']
+};
+
+function formatReportsSheet(sh) {
+  const ss = sh.getParent(), lastCol = COLS.length, maxRows = Math.max(sh.getMaxRows(), 1000);
+  if (sh.getMaxRows() < 1000) sh.insertRowsAfter(sh.getMaxRows(), 1000 - sh.getMaxRows());
+  const col = name => COLS.indexOf(name) + 1;
+  const body = (c, n) => sh.getRange(2, c, maxRows - 1, n || 1);
+
+  // Header
+  const head = sh.getRange(1, 1, 1, lastCol);
+  head.setFontFamily('Arial').setFontWeight('bold').setFontSize(10).setFontColor('#FFFFFF')
+      .setBackground('#0B1A12').setVerticalAlignment('middle').setWrap(true);
+  sh.setRowHeight(1, 40);
+  sh.setFrozenRows(1);
+  sh.setFrozenColumns(col('Name'));
+  COLS.forEach((name, i) => {
+    const info = COL_INFO[name] || [120, ''];
+    sh.setColumnWidth(i + 1, info[0]);
+    head.getCell(1, i + 1).setNote(info[1] ? info[1] + '\n\nThe dashboard reads this column by its header name: keep the name.' : 'Keep this header name: the dashboard reads it.');
+  });
+  // Group colours on the header: claim (green), HR review (indigo), sync (amber)
+  sh.getRange(1, col('Reported (min)'), 1, 6).setBackground('#1A9E38');
+  sh.getRange(1, col('Status'), 1, 6).setBackground('#3F46A8');
+  sh.getRange(1, col('Synced')).setBackground('#9A5B00');
+
+  // Body formats
+  sh.getRange(2, 1, maxRows - 1, lastCol).setFontFamily('Arial').setFontSize(10).setVerticalAlignment('top');
+  body(col('Date')).setNumberFormat('@');
+  body(col('Submitted at')).setNumberFormat('@');
+  body(col('Reviewed at')).setNumberFormat('@');
+  body(col('Accepted (h:mm)')).setNumberFormat('@').setHorizontalAlignment('right');
+  body(col('Reported (min)'), 6).setNumberFormat('0').setHorizontalAlignment('right');
+  [col('WA verified (min)'), col('Accepted (min)')].forEach(c => body(c).setNumberFormat('0').setHorizontalAlignment('right'));
+  [col('Zoom links'), col('Original message'), col('Note')].forEach(c => body(c).setWrap(false));
+
+  // Status dropdown (the dashboard writes these exact values)
+  body(col('Status')).setDataValidation(SpreadsheetApp.newDataValidation()
+    .requireValueInList(['pending', 'approved', 'returned'], true).setAllowInvalid(false)
+    .setHelpText('Set by HR in the dashboard: pending, approved or returned.').build());
+
+  // Colour rules
+  const st = body(col('Status')), sy = body(col('Synced'));
+  const rules = sh.getConditionalFormatRules().filter(r => false); // replace any older rules
+  const rule = (range, text, bg, fg, exact) => (exact
+    ? SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo(text)
+    : SpreadsheetApp.newConditionalFormatRule().whenTextStartsWith(text))
+    .setBackground(bg).setFontColor(fg).setRanges([range]).build();
+  rules.push(rule(st, 'approved', '#E8F8EC', '#0E7A25', true));
+  rules.push(rule(st, 'returned', '#FFF4DE', '#9A5B00', true));
+  rules.push(rule(st, 'pending', '#EEF0FF', '#4547B8', true));
+  rules.push(rule(sy, 'synced', '#E8F8EC', '#0E7A25'));
+  rules.push(rule(sy, 'already', '#E8F8EC', '#0E7A25'));
+  rules.push(rule(sy, 'conflict', '#FDECEC', '#C2343A'));
+  rules.push(rule(sy, 'skipped', '#FFF4DE', '#9A5B00'));
+  // Reported total that doesn't equal the sum of its lines
+  const c = l => sh.getRange(2, col(l)).getA1Notation().replace(/\d+$/, '');
+  rules.push(SpreadsheetApp.newConditionalFormatRule()
+    .whenFormulaSatisfied('=AND($' + c('Reported (min)') + '2<>"",$' + c('Reported (min)') + '2<>SUM($' + c('Phone (min)') + '2:$' + c('WhatsApp (min)') + '2))')
+    .setFontColor('#C2343A').setBold(true).setRanges([body(col('Reported (min)'))]).build());
+  sh.setConditionalFormatRules(rules);
+
+  // Filter on the header so HR can sort and filter without breaking anything
+  if (!sh.getFilter()) sh.getRange(1, 1, maxRows, lastCol).createFilter();
+
+  // Warn (not block) before anyone edits the header row
+  sh.getProtections(SpreadsheetApp.ProtectionType.RANGE).forEach(p => { if (p.getDescription() === 'Header row') p.remove(); });
+  head.protect().setDescription('Header row').setWarningOnly(true);
+
+  sh.setTabColor('#1A9E38');
+  howItWorksSheet(ss);
+  // Remove the empty default tab, if it's still there
+  const def = ss.getSheetByName('Sheet1');
+  if (def && def.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(def);
+}
+
+function howItWorksSheet(ss) {
+  let sh = ss.getSheetByName('How this sheet works');
+  if (!sh) sh = ss.insertSheet('How this sheet works');
+  sh.clear();
+  const rows = [
+    ['HR Reporting Desk: Daily Reports', ''],
+    ['', ''],
+    ['Who writes what', ''],
+    ['Daily report form / HR paste', 'Adds one row per report (ID to Original message). Status starts as pending.'],
+    ['HR in the dashboard', 'Sets Status (approved / returned), WA verified, Accepted lines, Accepted minutes and Reviewed at.'],
+    ['GitHub sync agent (every 30 min)', 'Reads approved rows with an empty Synced cell, writes Accepted (h:mm) into the FLEXI DISCIPLINE tab, then fills Synced.'],
+    ['', ''],
+    ['Rules', ''],
+    ['Tab and header names', 'Keep "Daily Reports" and every header exactly as they are. The dashboard and agent find columns by name.'],
+    ['Editing rows', 'Fine to sort or filter. Do not change ID. To re-sync a row, clear its Synced cell.'],
+    ['Minutes columns', 'Whole minutes (e.g. 327 = 5h 27m).'],
+    ['Synced = conflict', 'The discipline sheet already had a different value for that person and day. Fix it there by hand, then clear Synced.'],
+    ['Screenshots', 'Saved to the Drive folder "HR Reporting Desk – WhatsApp screenshots", named by report ID.'],
+    ['HR PIN', 'Apps Script → Project Settings → Script properties → HR_PIN.']
+  ];
+  sh.getRange(1, 1, rows.length, 2).setValues(rows).setFontFamily('Arial').setFontSize(10).setVerticalAlignment('top').setWrap(true);
+  sh.getRange('A1').setFontSize(14).setFontWeight('bold');
+  sh.getRange('A3').setFontWeight('bold').setFontColor('#1A9E38');
+  sh.getRange('A8').setFontWeight('bold').setFontColor('#1A9E38');
+  sh.getRange('A4:A6').setFontWeight('bold'); sh.getRange('A9:A14').setFontWeight('bold');
+  sh.setColumnWidth(1, 260); sh.setColumnWidth(2, 620);
+  sh.setTabColor('#9AA3A0');
+}
+
 const n = v => Math.max(0, Math.round(Number(v) || 0));
 const hm = m => Math.floor(m / 60) + ':' + ('0' + (m % 60)).slice(-2);
 
@@ -228,7 +356,7 @@ function durMin(s) {
 
 /** Run once from the editor to create the sheet tab and grant permissions. */
 function setup() {
-  reportsSheet();
+  formatReportsSheet(reportsSheet());
   sheetData();
   if (!PropertiesService.getScriptProperties().getProperty('HR_PIN')) {
     PropertiesService.getScriptProperties().setProperty('HR_PIN', String(Math.floor(1000 + Math.random() * 9000)));
