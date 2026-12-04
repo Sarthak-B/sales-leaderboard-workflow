@@ -482,6 +482,44 @@ dialog.dial-d::backdrop{background:rgba(5,6,9,.7);backdrop-filter:blur(6px)}
 .dd .x{position:absolute;top:16px;right:16px;width:42px;height:42px;border-radius:50%;border:1px solid var(--line-2);font-size:16px;z-index:2}
 .dd .x:hover{background:var(--ink);color:var(--bg)}
 dialog.paste-d{margin:auto;border:1px solid var(--line-2);border-radius:24px;background:var(--bg-2);color:var(--ink);padding:28px;width:min(620px,94vw)}
+dialog.pin-d{margin:auto;border:1px solid var(--line-2);border-radius:28px;background:var(--bg-2);color:var(--ink);padding:0;width:min(420px,92vw);opacity:0;transform:translateY(14px) scale(.97);transition:opacity .3s,transform .4s cubic-bezier(.2,.8,.2,1)}
+dialog.pin-d.in{opacity:1;transform:none}
+dialog.pin-d::backdrop{background:rgba(5,6,9,.72);backdrop-filter:blur(8px)}
+.pin-card{position:relative;padding:34px 30px 28px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px}
+.pin-card h2{font-size:32px;margin:2px 0 0}
+.pin-sub{color:var(--ink-3);font-size:13.5px;margin:0 0 8px;max-width:30ch}
+.pin-sub.err{color:var(--coral)}
+.pin-lock{width:64px;height:64px;border-radius:20px;display:grid;place-items:center;background:var(--gtint,rgba(48,203,75,.12));color:var(--acid);border:1px solid var(--gline,rgba(48,203,75,.3));margin-bottom:6px;transition:background .3s,color .3s,transform .3s}
+.pin-lock svg{width:30px;height:30px;overflow:visible}
+.pin-lock .shackle{transition:transform .45s cubic-bezier(.3,1.6,.5,1);transform-origin:16px 11px}
+.pin-d.ok .pin-lock{background:var(--grad);color:#fff;transform:scale(1.06)}
+.pin-d.ok .pin-lock .shackle{transform:translateY(-3px) rotate(-28deg)}
+.pin-boxes{display:flex;gap:12px;margin:8px 0 14px}
+.pin-boxes input{width:58px;height:66px;border-radius:16px;border:1.5px solid var(--line-2);background:var(--bg);color:var(--ink);font:700 28px/1 inherit;font-family:inherit;text-align:center;caret-color:var(--acid);outline:none;-webkit-text-security:disc;text-security:disc;transition:border-color .2s,box-shadow .2s,transform .2s}
+.pin-boxes input:focus{border-color:var(--acid);box-shadow:0 0 0 4px rgba(48,203,75,.18)}
+.pin-boxes input.f{border-color:var(--gline,rgba(48,203,75,.45));transform:translateY(-2px)}
+.pin-d.bad .pin-boxes{animation:pinshake .42s}
+.pin-d.bad .pin-boxes input{border-color:var(--coral)}
+.pin-d.ok .pin-boxes input{border-color:var(--acid);background:var(--gtint,rgba(48,203,75,.12))}
+@keyframes pinshake{20%,60%{transform:translateX(-9px)}40%,80%{transform:translateX(9px)}}
+.pin-go{width:100%;justify-content:center;min-height:50px;gap:10px}
+.pin-go .pg-ic{display:none;width:16px;height:16px;border-radius:50%;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;animation:hrdspin .7s linear infinite}
+.pin-go.busy .pg-ic{display:inline-block}
+.pin-go.done .pg-ic{display:inline-block;animation:none;border:0;width:18px;height:18px;background:no-repeat center/18px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 13l4 4L19 7'/%3E%3C/svg%3E")}
+.pin-go.busy,.pin-go.done{pointer-events:none}
+.pin-x{position:absolute;top:14px;right:14px;width:36px;height:36px;border-radius:50%;border:1px solid var(--line-2);background:transparent;color:var(--ink-3);cursor:pointer;font-size:14px}
+.pin-x:hover{color:var(--ink)}
+@media (max-width:420px){.pin-boxes{gap:9px}.pin-boxes input{width:52px;height:60px}.pin-card{padding:30px 20px 24px}}
+.btn.busy{pointer-events:none;opacity:.92}
+.btn .sp{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;animation:hrdspin .7s linear infinite;margin-right:2px;vertical-align:-2px}
+.skel{border-radius:18px;background:linear-gradient(90deg,var(--bg-2) 0%,var(--line) 50%,var(--bg-2) 100%);background-size:200% 100%;animation:skel 1.3s ease-in-out infinite}
+@keyframes skel{to{background-position:-200% 0}}
+.v-loading{display:grid;gap:14px;margin-top:8px}
+.v-loading .row{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.v-loading .row .skel{height:96px}
+.v-loading .big{height:120px}
+.v-loading p{color:var(--ink-3);font-size:13px;margin:4px 2px}
+@media (max-width:899px){.v-loading .row{grid-template-columns:repeat(2,1fr)}}
 dialog.paste-d::backdrop{background:rgba(5,6,9,.7);backdrop-filter:blur(6px)}
 dialog.paste-d textarea{min-height:240px;font:13px/1.55 ui-monospace,Menlo,monospace;margin-top:14px}
 .haptic{position:fixed;left:-9999px;top:0;opacity:0;pointer-events:none}
@@ -776,6 +814,7 @@ dialog.dial-d::backdrop,dialog.paste-d::backdrop{background:var(--backdrop);back
           <div><div class="eyebrow" id="greet">01 / Cross-check</div><h1 class="split" style="font-size:clamp(46px,5.6vw,88px)">Every claim, <em>checked.</em></h1></div>
           <p class="lead" data-reveal>Each line of a report is checked against the sheets you already keep: the discipline sheet, the Zoom-Report tab and the Personal Zoom/Call tab. WhatsApp time is read from the screenshots and confirmed by you on the wheels. Only what you accept counts.</p>
         </div>
+        <div id="verifyGate" hidden></div>
         <div id="verifyBody">
           <div class="stats" id="stats"></div>
           <div class="toolbar" data-reveal>
@@ -867,6 +906,22 @@ dialog.dial-d::backdrop,dialog.paste-d::backdrop{background:var(--backdrop);back
   <a href="#report" data-view="report"><span class="ic">＋</span>Submit report</a>
   <button type="button" id="pasteBtnM"><span class="ic">⎘</span>Paste report</button>
 </nav>
+<dialog class="pin-d" id="pinD" aria-label="Enter the HR PIN">
+  <form id="pinForm" class="pin-card" autocomplete="off">
+    <div class="pin-lock" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path class="shackle" d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
+    <div class="eyebrow" style="justify-content:center">HR only</div>
+    <h2>Enter the <em>HR PIN</em></h2>
+    <p class="pin-sub" id="pinSub">Unlocks the verify desk on this device until the tab is closed.</p>
+    <div class="pin-boxes" id="pinBoxes">
+      <input inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="PIN digit 1" autocomplete="one-time-code">
+      <input inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="PIN digit 2">
+      <input inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="PIN digit 3">
+      <input inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="PIN digit 4">
+    </div>
+    <button class="btn primary pin-go" id="pinGo" type="submit"><span class="pg-ic" aria-hidden="true"></span><span class="pg-t">Unlock</span></button>
+    <button class="pin-x" type="button" data-close aria-label="Close">✕</button>
+  </form>
+</dialog>
 <div class="toast" id="toast"></div>
 
 <script id="data" type="application/json">{"snapshot": "", "roster": [], "aliases": {}, "discipline": {}, "zoomReport": {}, "zoomSince": "", "personal": [], "seedReports": []}</script>
@@ -1003,7 +1058,12 @@ const PINKEY='hr3.pin',PIN_IDLE=30*60e3;
 const pinStore={get(){try{const o=JSON.parse(sessionStorage.getItem(PINKEY)||'null');if(o&&o.p&&Date.now()-o.t<PIN_IDLE)return o.p;sessionStorage.removeItem(PINKEY)}catch(e){}return ''},
   set(p){try{p?sessionStorage.setItem(PINKEY,JSON.stringify({p,t:Date.now()})):sessionStorage.removeItem(PINKEY)}catch(e){}}};
 try{localStorage.removeItem(PINKEY)}catch(e){}
-let REPORTS=[],PIN=pinStore.get(),liveOk=false;
+let REPORTS=[],PIN=pinStore.get(),liveOk=false,booted=false;
+let lockOn=false;
+function enableLock(){if(lockOn)return;lockOn=true;const lb=$('#lockBtn');lb.hidden=false;lb.addEventListener('click',()=>lockDesk('Locked'));
+  let last=0;const touch=()=>{const n=Date.now();if(n-last>15e3){last=n;if(PIN)pinStore.set(PIN)}};
+  ['pointerdown','keydown','scroll','touchstart'].forEach(ev=>addEventListener(ev,touch,{passive:true}));
+  setInterval(()=>{if(PIN&&!pinStore.get())lockDesk('Locked after 30 minutes without activity')},30e3);startPoll()}
 function lockDesk(msg){PIN='';pinStore.set('');try{sessionStorage.setItem('hr3.lockmsg',msg||'Locked')}catch(e){}location.reload()}
 async function apiGet(params){const r=await fetch(ENDPOINT+'?'+new URLSearchParams(params),{cache:'no-store'});return r.json()}
 async function apiPost(body){const r=await fetch(ENDPOINT,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});return r.json()}
@@ -1085,10 +1145,50 @@ const statusOf=r=>r.state.status||'pending';
 function dayStr(){const v=$('#dayPick').value;if(!v)return toDMY(new Date());const[y,m,d]=v.split('-');return `${d}/${m}/${y}`}
 function renderGate(kind){
   $('#vqCount').textContent='·';$('#vqCountM').style.display='none';
-  $('#verifyBody').innerHTML=kind==='down'?`<div class="card gate"><div class="eyebrow" style="justify-content:center">Connection</div><h3>Can't reach the Reports sheet</h3><p>The Apps Script endpoint didn't answer. Check that it's deployed for "Anyone", then refresh.</p><div class="actions" style="justify-content:center;margin-top:18px"><button class="btn primary" onclick="location.reload()">Try again</button></div></div>`
-  :`<div class="card gate"><div class="eyebrow" style="justify-content:center">HR only</div><h3>Enter the HR PIN</h3><p>Reports are stored in the Daily Reports sheet. Enter the PIN set in the Apps Script to see and verify them. Sales can submit reports without it.</p><form id="pinForm"><input class="in" id="pinIn" type="password" inputmode="numeric" autocomplete="off" placeholder="••••" required><button class="btn primary">Unlock</button></form></div>`;
-  const f=$('#pinForm');if(f)f.addEventListener('submit',async e=>{e.preventDefault();PIN=$('#pinIn').value.trim();pinStore.set(PIN);const st=await loadLive();if(st==='ok'){location.reload()}else toast(st==='pin'?'Wrong PIN':'Sheet not reachable')});
+  $('#verifyBody').hidden=true;const G=$('#verifyGate');G.hidden=false;
+  G.innerHTML=kind==='loading'?`<div class="v-loading" aria-live="polite"><div class="row"><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div></div><div class="skel big"></div><div class="skel big"></div><p>Loading reports from the sheet…</p></div>`:kind==='down'?`<div class="card gate"><div class="eyebrow" style="justify-content:center">Connection</div><h3>Can't reach the Reports sheet</h3><p>The Apps Script endpoint didn't answer. Check that it's deployed for "Anyone", then refresh.</p><div class="actions" style="justify-content:center;margin-top:18px"><button class="btn primary" onclick="location.reload()">Try again</button></div></div>`
+  :`<div class="card gate"><div class="eyebrow" style="justify-content:center">HR only</div><h3>The HR desk is locked</h3><p>Reports are stored in the Daily Reports sheet. Enter the HR PIN to see and verify them. Sales can submit reports without it.</p><div class="actions" style="justify-content:center;margin-top:18px"><button class="btn primary" type="button" id="gateUnlock">Enter PIN <span class="arr">→</span></button></div></div>`;
+  const b=$('#gateUnlock');if(b)b.addEventListener('click',openPin);
 }
+function showVerify(){$('#verifyGate').hidden=true;$('#verifyGate').innerHTML='';$('#verifyBody').hidden=false;renderQueue()}
+
+/* ---------- PIN pop-up ---------- */
+const pinD=$('#pinD'),pinIns=[...document.querySelectorAll('#pinBoxes input')],pinGo=$('#pinGo');
+let pinAuto=false;
+function pinVal(){return pinIns.map(i=>i.value).join('')}
+function pinReset(){pinIns.forEach(i=>{i.value='';i.classList.remove('f')});pinD.classList.remove('bad','ok');pinGo.classList.remove('busy','done');pinGo.querySelector('.pg-t').textContent='Unlock';$('#pinSub').classList.remove('err');$('#pinSub').textContent='Unlocks the verify desk on this device until the tab is closed.'}
+function openPin(){if(pinD.open)return;pinReset();pinD.showModal();requestAnimationFrame(()=>pinD.classList.add('in'));try{history.pushState({v:current,dlg:1},'')}catch(e){}setTimeout(()=>pinIns[0].focus(),60)}
+pinIns.forEach((inp,i)=>{
+  inp.addEventListener('input',()=>{const d=inp.value.replace(/\D/g,'');
+    if(d.length>1){d.split('').slice(0,pinIns.length-i).forEach((c,j)=>{pinIns[i+j].value=c;pinIns[i+j].classList.add('f')})}else inp.value=d;
+    inp.classList.toggle('f',!!inp.value);if(pinD.classList.contains('bad')){pinD.classList.remove('bad');$('#pinSub').classList.remove('err');$('#pinSub').textContent='Unlocks the verify desk on this device until the tab is closed.'}try{tick()}catch(e){}
+    const nx=pinIns.findIndex(x=>!x.value);if(nx>=0&&inp.value)pinIns[nx].focus();
+    if(pinVal().length===pinIns.length)pinForm.requestSubmit()});
+  inp.addEventListener('keydown',e=>{if(e.key==='Backspace'&&!inp.value&&i>0){pinIns[i-1].value='';pinIns[i-1].classList.remove('f');pinIns[i-1].focus();e.preventDefault()}
+    else if(e.key==='ArrowLeft'&&i>0)pinIns[i-1].focus();else if(e.key==='ArrowRight'&&i<pinIns.length-1)pinIns[i+1].focus()});
+  inp.addEventListener('focus',()=>inp.select());
+});
+const pinForm=$('#pinForm');
+pinForm.addEventListener('submit',async e=>{e.preventDefault();const v=pinVal();if(v.length<pinIns.length||pinGo.classList.contains('busy'))return;
+  pinGo.classList.add('busy');pinGo.querySelector('.pg-t').textContent='Checking…';$('#pinSub').classList.remove('err');
+  let j=null;try{j=await apiGet({action:'auth',pin:v})}catch(err){}
+  if(j&&j.ok){PIN=v;pinStore.set(PIN);pinGo.classList.remove('busy');pinGo.classList.add('done');pinGo.querySelector('.pg-t').textContent='Unlocked';pinD.classList.add('ok');try{tick()}catch(e){}
+    setTimeout(()=>{closeDlg(pinD);unlockDesk()},650);return}
+  pinGo.classList.remove('busy');pinGo.querySelector('.pg-t').textContent='Unlock';pinD.classList.remove('bad');void pinD.offsetWidth;pinD.classList.add('bad');try{navigator.vibrate&&navigator.vibrate([30,40,30])}catch(e){}
+  $('#pinSub').classList.add('err');$('#pinSub').textContent=j&&j.error==='pin'?'Wrong PIN. Try again.':"Couldn't reach the sheet. Check the connection.";
+  pinIns.forEach(i=>{i.value='';i.classList.remove('f')});setTimeout(()=>pinIns[0].focus(),50)});
+async function unlockDesk(){renderGate('loading');const st=await loadLive();
+  if(st==='ok'){enableLock();showVerify();toast('HR desk unlocked')}else renderGate(st)}
+/* Poll for new reports while unlocked, so a report sent from any phone shows up without a refresh. */
+let pollT=null;
+async function refreshReports(quiet){if(!LIVE||!PIN||!liveOk)return;try{const j=await apiGet({action:'reports',pin:PIN});
+  if(!j.ok){if(j.error==='pin')lockDesk('PIN changed');return}
+  const old=new Set(REPORTS.map(r=>r.id)),fresh=(j.reports||[]).filter(r=>!old.has(r.id));
+  const keep=new Map(REPORTS.map(r=>[r.id,r]));REPORTS=(j.reports||[]).map(r=>{const k=keep.get(r.id);return k&&k.state&&k.state._local?k:r});
+  if(fresh.length||!quiet){if(!$$('dialog').some(d=>d.open))renderQueue();else{renderStats&&renderStats()}}
+  if(fresh.length&&quiet)toast(fresh.length===1?`New report from ${fresh[0].name}`:`${fresh.length} new reports`)}catch(e){}}
+function startPoll(){clearInterval(pollT);pollT=setInterval(()=>{if(document.visibilityState==='visible')refreshReports(true)},30e3);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refreshReports(true)})}
 function renderStats(){
   const R=allReports(),day=dayStr(),pend=R.filter(r=>statusOf(r)==='pending');
   const flagged=pend.filter(r=>verify(r).C.some(c=>c.res==='bad')).length,appr=R.filter(r=>statusOf(r)==='approved');
@@ -1215,7 +1315,7 @@ $('#pasteBtn').addEventListener('click',()=>{const d=$('#pasteD');$('#pasteTxt')
 $('#pasteGo').addEventListener('click',async()=>{const t=$('#pasteTxt').value.trim();if(!t){toast('Paste the report first');return}
   const p=parseReport(t);if(!p.name){toast("Couldn't find a Name line");return}
   const rep={...p,id:'wa'+Date.now(),source:'WhatsApp message',submittedAt:new Date().toISOString()};
-  try{await submitReport(rep,[]);if(LIVE)await loadLive();}catch(e){toast('Could not save to the sheet');return}
+  try{await submitReport(rep,[]);if(LIVE)await refreshReports(false);}catch(e){toast('Could not save to the sheet');return}
   closeDlg($('#pasteD'));qFilter='pending';$$('#qTabs button').forEach(x=>x.setAttribute('aria-selected',x.dataset.f==='pending'));show('verify',true);renderQueue();toast(`${p.name}'s report saved and checked`)});
 
 /* =========================================================
@@ -1247,10 +1347,13 @@ $('#repForm').addEventListener('submit',async e=>{e.preventDefault();const o=for
   if(!o.claimed&&!o.note){toast('Add your time or a leave note');return}
   if(o.zoom>0&&!o.zoomLinks.trim()){toast('Add the recording link for your Zoom calls');return}
   if(o.whatsapp>0&&!formShots.length){toast('Add screenshots of your WhatsApp calls');return}
-  const btn=$('#submitBtn');btn.disabled=true;
+  const btn=$('#submitBtn'),label=btn.innerHTML;btn.disabled=true;btn.classList.add('busy');
+  btn.innerHTML=`<span class="sp"></span> ${formShots.length?`Uploading ${formShots.length} screenshot${formShots.length>1?'s':''}…`:'Sending to HR…'}`;
   const rep={id:'f'+Date.now(),source:'Report form',submittedAt:new Date().toISOString(),...o};
-  try{await submitReport(rep,formShots)}catch(err){btn.disabled=false;toast('Could not send. Check your connection and try again.');return}
-  btn.disabled=false;formShots=[];$('#formShots').innerHTML='';$('#repForm').reset();$('#fDate').value=isoToday();FIELDS.forEach(([k])=>pairs[k].set(0));live();
+  try{await submitReport(rep,formShots)}catch(err){btn.disabled=false;btn.classList.remove('busy');btn.innerHTML=label;toast('Could not send. Check your connection and try again.');return}
+  btn.innerHTML='✓ Sent to HR';try{tick()}catch(e){}setTimeout(()=>{btn.disabled=false;btn.classList.remove('busy');btn.innerHTML=label},1800);
+  if(LIVE&&PIN&&liveOk)refreshReports(false);
+  formShots=[];$('#formShots').innerHTML='';$('#repForm').reset();$('#fDate').value=isoToday();FIELDS.forEach(([k])=>pairs[k].set(0));live();
   if(!LIVE)renderQueue();toast(LIVE?'Report sent to HR. Thank you!':'Report saved (demo mode)');});
 
 /* =========================================================
@@ -1273,7 +1376,8 @@ const ORDER=['verify','report'];let current=null;
 function show(v,push){if(!ORDER.includes(v))v='verify';if(v===current)return;const pi=ORDER.indexOf(current),ni=ORDER.indexOf(v),next=$('#v-'+v);
   $$('.view').forEach(el=>{if(el!==next)el.classList.remove('on')});next.classList.toggle('from-left',pi>ni);void next.offsetWidth;next.classList.remove('from-left');next.classList.add('on');next.scrollTop=0;
   $$('#sidenav a,#mnav a').forEach(a=>a.dataset.view===v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));if(innerWidth<900)scrollTo({top:0});$('#crumb').textContent=next.dataset.title;current=v;
-  if(push){try{history.pushState({v},'','#'+v)}catch(e){try{history.pushState({v},'')}catch(_){}}}}
+  if(push){try{history.pushState({v},'','#'+v)}catch(e){try{history.pushState({v},'')}catch(_){}}}
+  if(v==='verify'&&LIVE&&!PIN&&booted)setTimeout(openPin,350)}
 document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;const v=a.getAttribute('href').slice(1);if(!ORDER.includes(v))return;e.preventDefault();show(v,true)});
 addEventListener('popstate',e=>{const open=$$('dialog').find(d=>d.open);if(open){closeDlg(open,true);return}show((e.state&&e.state.v)||location.hash.slice(1)||'verify',false)});
 $$('.split').forEach(h=>{const walk=n=>{[...n.childNodes].forEach(c=>{if(c.nodeType===3){const f=document.createDocumentFragment();c.textContent.split(/(\s+)/).forEach(t=>{if(!t)return;if(/^\s+$/.test(t)){f.append(t);return}const w=document.createElement('span');w.className='w';const s=document.createElement('span');s.textContent=t;w.append(s);f.append(w)});c.replaceWith(f)}else if(c.nodeType===1&&!c.classList.contains('w'))walk(c)})};walk(h);h.querySelectorAll('.w>span').forEach((s,i)=>s.style.transitionDelay=(.08+i*.07)+'s')});
@@ -1291,22 +1395,19 @@ const cur=$('#cur');if(matchMedia('(pointer:fine)').matches&&!matchMedia('(prefe
     $('#syncHead').textContent='Connected';$('#syncDot').style.background='var(--acid)';
     $('#syncTxt').textContent='Reports are saved to the Daily Reports sheet.';
     $('#formNote').textContent='Your report goes straight to HR in the Daily Reports sheet, with screenshots saved to Drive.';
-    st=await loadLive();
-    if(st==='down'){$('#syncHead').textContent='Offline';$('#syncDot').style.background='var(--coral)';$('#syncTxt').textContent="Can't reach the Daily Reports sheet."}
+    st=PIN?'loading':'pin';
   }else{
     $('#syncTxt').textContent=(roster().length?`Checks use the sheets as of ${DATA.snapshot}. `:'No team data yet. ')+'Reports are kept in this browser until the sheet is connected.';
     $('#formNote').textContent='Demo mode: reports stay in this browser until the Daily Reports sheet is connected.';
   }
-  if(LIVE&&PIN&&liveOk){const lb=$('#lockBtn');lb.hidden=false;lb.addEventListener('click',()=>lockDesk('Locked'));
-    let last=0;const touch=()=>{const n=Date.now();if(n-last>15e3){last=n;if(PIN)pinStore.set(PIN)}};
-    ['pointerdown','keydown','scroll','touchstart'].forEach(ev=>addEventListener(ev,touch,{passive:true}));
-    setInterval(()=>{if(PIN&&!pinStore.get())lockDesk('Locked after 30 minutes without activity')},30e3);}
   try{const m=sessionStorage.getItem('hr3.lockmsg');if(m){sessionStorage.removeItem('hr3.lockmsg');setTimeout(()=>toast(m+'. Enter the PIN to continue.'),600)}}catch(e){}
   fillNames();live();bindVerify();
   if(LIVE&&st!=='ok')renderGate(st);else renderQueue();
+  if(LIVE&&PIN){loadLive().then(r=>{if(r==='ok'){enableLock();showVerify()}else{renderGate(r);if(r==='down'){$('#syncHead').textContent='Offline';$('#syncDot').style.background='var(--coral)';$('#syncTxt').textContent="Can't reach the Daily Reports sheet."}}})}
   const start=(window.HR_START||location.hash||'').replace('#','');
   try{history.replaceState({v:ORDER.includes(start)?start:'verify'},'')}catch(e){}
-  setTimeout(()=>{$('#curtain').classList.add('lift');show(ORDER.includes(start)?start:'verify',false)},matchMedia('(prefers-reduced-motion:reduce)').matches?0:850);
+  setTimeout(()=>{$('#curtain').classList.add('lift');show(ORDER.includes(start)?start:'verify',false);
+    booted=true;if(LIVE&&!PIN&&(ORDER.includes(start)?start:'verify')==='verify')setTimeout(openPin,500)},matchMedia('(prefers-reduced-motion:reduce)').matches?0:600);
 })();
 })();
 </script>

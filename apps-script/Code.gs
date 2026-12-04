@@ -16,6 +16,12 @@
  *               approve / send back.
  *  - addShots : (HR PIN) extra screenshots for a report.
  *  - shot     : (HR PIN) one screenshot as a data URL.
+ *  - auth     : (HR PIN) quick PIN check, no data.
+ *  - reports  : (HR PIN) just the reports (fast; the dashboard polls it).
+ *  - refresh  : (HR PIN) re-read HR's sheets now instead of waiting for the 10-minute refresh.
+ *
+ * Speed: a time trigger (installed by setup) re-reads HR's sheets every
+ * 10 minutes and keeps the result cached, so the dashboard never waits on it.
  *
  * Set the PIN once: Project Settings → Script properties → HR_PIN.
  */
@@ -44,7 +50,10 @@ function doGet(e) {
   try {
     if (p.action === 'ping') return out({ ok: true });
     if (!pinOk(p.pin)) return out({ ok: false, error: 'pin' });
+    if (p.action === 'auth') return out({ ok: true });
     if (p.action === 'list') return out({ ok: true, reports: listReports(), data: sheetData() });
+    if (p.action === 'reports') return out({ ok: true, reports: listReports() });
+    if (p.action === 'refresh') return out({ ok: true, reports: listReports(), data: sheetData(true) });
     if (p.action === 'shot') {
       const f = DriveApp.getFileById(p.id);
       const b = f.getBlob();
@@ -55,11 +64,21 @@ function doGet(e) {
 }
 
 function doPost(e) {
+  const b = JSON.parse((e.postData && e.postData.contents) || '{}');
+  // Screenshots go to Drive before taking the lock, so one slow upload never makes others wait.
+  if (b.action === 'submit') {
+    try {
+      const r = b.report || {};
+      if (!r.name) return out({ ok: false, error: 'name missing' });
+      r.id = String(r.id || ('r' + Date.now()));
+      const shotIds = saveShots(r.id, b.shots || []);
+      const lock = LockService.getScriptLock(); lock.waitLock(20000);
+      try { return out(submit(r, shotIds)); } finally { lock.releaseLock(); }
+    } catch (err) { return out({ ok: false, error: String(err) }); }
+  }
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    const b = JSON.parse(e.postData.contents || '{}');
-    if (b.action === 'submit') return out(submit(b.report || {}, b.shots || []));
     if (!pinOk(b.pin)) return out({ ok: false, error: 'pin' });
     if (b.action === 'update') return out(update(b.id, b.patch || {}));
     if (b.action === 'addShots') return out(addShots(b.id, b.shots || []));
@@ -219,14 +238,12 @@ function howItWorksSheet(ss) {
 const n = v => Math.max(0, Math.round(Number(v) || 0));
 const hm = m => Math.floor(m / 60) + ':' + ('0' + (m % 60)).slice(-2);
 
-function submit(r, shots) {
-  if (!r.name) return { ok: false, error: 'name missing' };
-  const id = String(r.id || ('r' + Date.now()));
-  const shotIds = saveShots(id, shots);
+function submit(r, shotIds) {
+  const id = r.id;
   reportsSheet().appendRow([id, "'" + (r.submittedAt || new Date().toISOString()), r.source || 'Report form', r.name, r.designation || '', "'" + (r.date || ''),
     n(r.claimed), n(r.phone), n(r.meeting), n(r.zoom), n(r.personal), n(r.whatsapp), r.note || '', r.zoomLinks || '',
     shotIds.join(','), r.raw || '', 'pending', '', '', '', '', '', '']);
-  return { ok: true, id: id };
+  return { ok: true, id: id, shotIds: shotIds };
 }
 
 function findRow(id) {
@@ -263,14 +280,22 @@ function addShots(id, shots) {
 
 function saveShots(id, shots) {
   if (!shots || !shots.length) return [];
-  const it = DriveApp.getFoldersByName(CFG.SHOTS_FOLDER);
-  const folder = it.hasNext() ? it.next() : DriveApp.createFolder(CFG.SHOTS_FOLDER);
+  const folder = shotsFolder();
   return shots.slice(0, 12).map(function (d, i) {
     const m = String(d).match(/^data:(image\/[\w+.-]+);base64,(.+)$/);
     if (!m) return null;
     const blob = Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], id + '-' + (i + 1) + '.jpg');
     return folder.createFile(blob).getId();
   }).filter(String);
+}
+
+function shotsFolder() {
+  const props = PropertiesService.getScriptProperties(), fid = props.getProperty('SHOTS_FOLDER_ID');
+  if (fid) { try { return DriveApp.getFolderById(fid); } catch (e) { /* deleted — find or make it again */ } }
+  const it = DriveApp.getFoldersByName(CFG.SHOTS_FOLDER);
+  const folder = it.hasNext() ? it.next() : DriveApp.createFolder(CFG.SHOTS_FOLDER);
+  props.setProperty('SHOTS_FOLDER_ID', folder.getId());
+  return folder;
 }
 
 function listReports() {
@@ -288,10 +313,9 @@ function listReports() {
 }
 
 /* ---------------- Cross-check data from HR's sheets ---------------- */
-function sheetData() {
+function sheetData(force) {
   const cache = CacheService.getScriptCache();
-  const hit = cache.get('sheetData');
-  if (hit) return JSON.parse(hit);
+  if (!force) { const hit = cache.get('sheetData'); if (hit) return JSON.parse(hit); }
   const since = new Date(Date.now() - CFG.LOOKBACK_DAYS * 864e5);
   const key = s => String(s || '').trim().toLowerCase().split(/\s+/)[0];
   const toMin = s => { const m = String(s || '').match(/^(\d+):(\d{1,2})/); return m ? (+m[1]) * 60 + (+m[2]) : null; };
@@ -341,7 +365,7 @@ function sheetData() {
 
   const data = { snapshot: Utilities.formatDate(new Date(), 'Asia/Kolkata', 'd MMM yyyy, h:mm a'), roster: roster, aliases: CFG.ALIASES,
     discipline: discipline, zoomReport: zoomReport, zoomSince: Utilities.formatDate(since, 'Asia/Kolkata', 'dd/MM/yyyy'), personal: personal, seedReports: [] };
-  try { cache.put('sheetData', JSON.stringify(data), 600); } catch (e) { /* too big to cache — fine */ }
+  try { cache.put('sheetData', JSON.stringify(data), 21600); } catch (e) { /* too big to cache — fine */ }
   return data;
 }
 
@@ -354,10 +378,21 @@ function durMin(s) {
   return Math.round(h * 60 + m);
 }
 
+/** Time trigger: re-read HR's sheets so the dashboard always gets a warm cache. */
+function refreshSheetData() { sheetData(true); }
+
+/** Installs the 10-minute refresh (safe to run again). */
+function installTriggers() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'refreshSheetData') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('refreshSheetData').timeBased().everyMinutes(10).create();
+  refreshSheetData();
+  shotsFolder();
+}
+
 /** Run once from the editor to create the sheet tab and grant permissions. */
 function setup() {
   formatReportsSheet(reportsSheet());
-  sheetData();
+  installTriggers();
   if (!PropertiesService.getScriptProperties().getProperty('HR_PIN')) {
     PropertiesService.getScriptProperties().setProperty('HR_PIN', String(Math.floor(1000 + Math.random() * 9000)));
   }
