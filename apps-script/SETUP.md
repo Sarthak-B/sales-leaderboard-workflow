@@ -40,7 +40,7 @@ Go to **Deploy → Manage deployments → Edit (pencil) → Version: New version
 ## What gets stored
 | Where | What |
 |---|---|
-| `Daily Reports` tab | One row per report: claimed minutes per line, the original WhatsApp text, status, WhatsApp time verified by HR, which lines were accepted, and accepted minutes (also as h:mm) |
+| `Daily Reports` tab | One row per report: claimed time per line (shown as hours and minutes, e.g. 6h 04m), the original WhatsApp text, status, WhatsApp time verified by HR, which lines were accepted, and accepted minutes (also as h:mm) |
 | Drive folder `HR Reporting Desk – WhatsApp screenshots` | The screenshots, named by report ID |
 
 The cross-check data (roster, discipline hours, Zoom-Report, Personal Zoom/Call) is read live from the two HR sheets and cached for 10 minutes.

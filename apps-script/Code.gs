@@ -40,9 +40,22 @@ const CFG = {
   ALIASES: {}
 };
 
-const COLS = ['ID', 'Submitted at', 'Source', 'Name', 'Designation', 'Date', 'Reported (min)', 'Phone (min)', 'Meeting (min)',
-  'Zoom (min)', 'Personal (min)', 'WhatsApp (min)', 'Note', 'Zoom links', 'Screenshot IDs', 'Original message',
-  'Status', 'WA verified (min)', 'Accepted lines', 'Accepted (min)', 'Accepted (h:mm)', 'Reviewed at', 'Synced'];
+const COLS = ['ID', 'Submitted at', 'Source', 'Name', 'Designation', 'Date', 'Reported', 'Phone', 'Meeting',
+  'Zoom', 'Personal', 'WhatsApp', 'Note', 'Zoom links', 'Screenshot IDs', 'Original message',
+  'Status', 'WA verified', 'Accepted lines', 'Accepted', 'Reviewed at', 'Synced'];
+// Time columns are real Sheets durations shown as "6h 04m" (value = minutes / 1440).
+const DUR_COLS = ['Reported', 'Phone', 'Meeting', 'Zoom', 'Personal', 'WhatsApp', 'WA verified', 'Accepted'];
+const DUR_FMT = '[h]"h "mm"m"';
+const OLD_NAMES = { 'Reported': 'Reported (min)', 'Phone': 'Phone (min)', 'Meeting': 'Meeting (min)', 'Zoom': 'Zoom (min)', 'Personal': 'Personal (min)',
+  'WhatsApp': 'WhatsApp (min)', 'WA verified': 'WA verified (min)', 'Accepted': 'Accepted (min)' };
+const toDur = m => (m === '' || m == null ? '' : Math.max(0, Math.round(Number(m) || 0)) / 1440);
+/** "6h 04m" (or a plain minute number) → minutes */
+function readMin(v) {
+  const t = String(v == null ? '' : v).trim(); if (!t) return null;
+  const a = t.match(/^(\d+)h\s*(\d+)m$/); if (a) return (+a[1]) * 60 + (+a[2]);
+  const b = t.match(/^(\d+):(\d{2})(?::\d{2})?$/); if (b) return (+b[1]) * 60 + (+b[2]);
+  return /^\d+(\.\d+)?$/.test(t) ? Math.round(+t) : null;
+}
 
 /* ---------------- HTTP ---------------- */
 function doGet(e) {
@@ -101,12 +114,30 @@ function reportsSheet() {
     sh = ss.insertSheet(CFG.REPORTS_TAB, 0);
     sh.getRange(1, 1, 1, COLS.length).setValues([COLS]);
     formatReportsSheet(sh);
-  } else if (sh.getLastColumn() < COLS.length) {
-    // Older sheet: add any new columns (e.g. "Synced", written by the GitHub sync agent)
-    sh.getRange(1, 1, 1, COLS.length).setValues([COLS]);
-    formatReportsSheet(sh);
+  } else {
+    const head = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), 1)).getDisplayValues()[0];
+    if (head.indexOf('Reported (min)') >= 0) migrateToHours(sh, head);
+    else if (head.indexOf('Synced') < 0) { sh.getRange(1, 1, 1, COLS.length).setValues([COLS]); formatReportsSheet(sh); }
   }
   return sh;
+}
+
+/** One-off: the old layout stored plain minutes ("Reported (min)" …). Rewrite it as h/m durations. */
+function migrateToHours(sh, oldHead) {
+  const last = sh.getLastRow();
+  const data = last > 1 ? sh.getRange(2, 1, last - 1, oldHead.length).getDisplayValues() : [];
+  const rows = data.filter(r => r[0]).map(r => COLS.map(name => {
+    const i = oldHead.indexOf(OLD_NAMES[name] || name); const v = i >= 0 ? r[i] : '';
+    if (DUR_COLS.indexOf(name) >= 0) { const m = readMin(v); return m == null ? '' : m / 1440; }
+    return v;
+  }));
+  const f = sh.getFilter(); if (f) f.remove();
+  sh.getProtections(SpreadsheetApp.ProtectionType.RANGE).forEach(p => p.remove());
+  sh.clear(); sh.clearConditionalFormatRules();
+  sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).clearDataValidations().clearNote();
+  sh.getRange(1, 1, 1, COLS.length).setValues([COLS]);
+  formatReportsSheet(sh);   // sets text / duration formats first, so values keep their type
+  if (rows.length) sh.getRange(2, 1, rows.length, COLS.length).setValues(rows);
 }
 
 /* ---------------- Sheet layout (run by setup) ---------------- */
@@ -118,17 +149,16 @@ const COL_INFO = {
   'Name': [150, 'As typed by the sales person. Matched to the discipline sheet by first name or NAME_ALIASES.'],
   'Designation': [100, ''],
   'Date': [100, 'The working day the report is for (dd/mm/yyyy, stored as text).'],
-  'Reported (min)': [105, 'Total the sales person claimed, in minutes.'],
-  'Phone (min)': [95, ''], 'Meeting (min)': [105, ''], 'Zoom (min)': [95, ''], 'Personal (min)': [105, ''], 'WhatsApp (min)': [115, ''],
+  'Reported': [100, 'Total working time the sales person claimed (hours and minutes).'],
+  'Phone': [90, ''], 'Meeting': [90, ''], 'Zoom': [90, ''], 'Personal': [90, ''], 'WhatsApp': [95, ''],
   'Note': [180, 'Leave / half day / event note.'],
   'Zoom links': [220, 'Recording links, one per line.'],
   'Screenshot IDs': [160, 'Drive file IDs of the WhatsApp screenshots (folder: HR Reporting Desk – WhatsApp screenshots).'],
   'Original message': [260, 'The WhatsApp "Performer Details" text, when HR pasted one.'],
   'Status': [105, 'pending → approved or returned. Set by HR in the dashboard.'],
-  'WA verified (min)': [125, 'WhatsApp minutes HR confirmed on the wheels.'],
+  'WA verified': [105, 'WhatsApp call time HR confirmed on the wheels.'],
   'Accepted lines': [170, 'Which lines HR accepted (JSON).'],
-  'Accepted (min)': [115, 'Hours HR approved, in minutes. This is what the sync agent writes to the discipline sheet.'],
-  'Accepted (h:mm)': [115, 'Same as Accepted (min), readable.'],
+  'Accepted': [100, 'Time HR approved. This is what the sync agent writes to the discipline sheet.'],
   'Reviewed at': [165, 'When HR approved or sent it back.'],
   'Synced': [230, 'Written by the GitHub sync agent: "synced <time>", "already in sheet" or "conflict: …". Clear it to make the agent try again.']
 };
@@ -152,7 +182,7 @@ function formatReportsSheet(sh) {
     head.getCell(1, i + 1).setNote(info[1] ? info[1] + '\n\nThe dashboard reads this column by its header name: keep the name.' : 'Keep this header name: the dashboard reads it.');
   });
   // Group colours on the header: claim (green), HR review (indigo), sync (amber)
-  sh.getRange(1, col('Reported (min)'), 1, 6).setBackground('#1A9E38');
+  sh.getRange(1, col('Reported'), 1, 6).setBackground('#1A9E38');
   sh.getRange(1, col('Status'), 1, 6).setBackground('#3F46A8');
   sh.getRange(1, col('Synced')).setBackground('#9A5B00');
 
@@ -161,9 +191,7 @@ function formatReportsSheet(sh) {
   body(col('Date')).setNumberFormat('@');
   body(col('Submitted at')).setNumberFormat('@');
   body(col('Reviewed at')).setNumberFormat('@');
-  body(col('Accepted (h:mm)')).setNumberFormat('@').setHorizontalAlignment('right');
-  body(col('Reported (min)'), 6).setNumberFormat('0').setHorizontalAlignment('right');
-  [col('WA verified (min)'), col('Accepted (min)')].forEach(c => body(c).setNumberFormat('0').setHorizontalAlignment('right'));
+  DUR_COLS.forEach(name => body(col(name)).setNumberFormat(DUR_FMT).setHorizontalAlignment('right'));
   [col('Zoom links'), col('Original message'), col('Note')].forEach(c => body(c).setWrap(false));
 
   // Status dropdown (the dashboard writes these exact values)
@@ -188,8 +216,8 @@ function formatReportsSheet(sh) {
   // Reported total that doesn't equal the sum of its lines
   const c = l => sh.getRange(2, col(l)).getA1Notation().replace(/\d+$/, '');
   rules.push(SpreadsheetApp.newConditionalFormatRule()
-    .whenFormulaSatisfied('=AND($' + c('Reported (min)') + '2<>"",$' + c('Reported (min)') + '2<>SUM($' + c('Phone (min)') + '2:$' + c('WhatsApp (min)') + '2))')
-    .setFontColor('#C2343A').setBold(true).setRanges([body(col('Reported (min)'))]).build());
+    .whenFormulaSatisfied('=AND($' + c('Reported') + '2<>"",ROUND($' + c('Reported') + '2*1440)<>ROUND(SUM($' + c('Phone') + '2:$' + c('WhatsApp') + '2)*1440))')
+    .setFontColor('#C2343A').setBold(true).setRanges([body(col('Reported'))]).build());
   sh.setConditionalFormatRules(rules);
 
   // Filter on the header so HR can sort and filter without breaking anything
@@ -215,13 +243,13 @@ function howItWorksSheet(ss) {
     ['', ''],
     ['Who writes what', ''],
     ['Daily report form / HR paste', 'Adds one row per report (ID to Original message). Status starts as pending.'],
-    ['HR in the dashboard', 'Sets Status (approved / returned), WA verified, Accepted lines, Accepted minutes and Reviewed at.'],
-    ['GitHub sync agent (every 30 min)', 'Reads approved rows with an empty Synced cell, writes Accepted (h:mm) into the FLEXI DISCIPLINE tab, then fills Synced.'],
+    ['HR in the dashboard', 'Sets Status (approved / returned), WA verified, Accepted lines, Accepted and Reviewed at.'],
+    ['GitHub sync agent (every 30 min)', 'Reads approved rows with an empty Synced cell, writes Accepted into the FLEXI DISCIPLINE tab, then fills Synced.'],
     ['', ''],
     ['Rules', ''],
     ['Tab and header names', 'Keep "Daily Reports" and every header exactly as they are. The dashboard and agent find columns by name.'],
     ['Editing rows', 'Fine to sort or filter. Do not change ID. To re-sync a row, clear its Synced cell.'],
-    ['Minutes columns', 'Whole minutes (e.g. 327 = 5h 27m).'],
+    ['Time columns', 'Hours and minutes, e.g. 5h 27m. To type one by hand, enter 5:27 and it shows as 5h 27m.'],
     ['Synced = conflict', 'The discipline sheet already had a different value for that person and day. Fix it there by hand, then clear Synced.'],
     ['Screenshots', 'Saved to the Drive folder "HR Reporting Desk – WhatsApp screenshots", named by report ID.'],
     ['HR PIN', 'Apps Script → Project Settings → Script properties → HR_PIN.']
@@ -241,8 +269,8 @@ const hm = m => Math.floor(m / 60) + ':' + ('0' + (m % 60)).slice(-2);
 function submit(r, shotIds) {
   const id = r.id;
   reportsSheet().appendRow([id, "'" + (r.submittedAt || new Date().toISOString()), r.source || 'Report form', r.name, r.designation || '', "'" + (r.date || ''),
-    n(r.claimed), n(r.phone), n(r.meeting), n(r.zoom), n(r.personal), n(r.whatsapp), r.note || '', r.zoomLinks || '',
-    shotIds.join(','), r.raw || '', 'pending', '', '', '', '', '', '']);
+    toDur(r.claimed), toDur(r.phone), toDur(r.meeting), toDur(r.zoom), toDur(r.personal), toDur(r.whatsapp), r.note || '', r.zoomLinks || '',
+    shotIds.join(','), r.raw || '', 'pending', '', '', '', '', '']);
   return { ok: true, id: id, shotIds: shotIds };
 }
 
@@ -257,12 +285,11 @@ function update(id, patch) {
   const f = findRow(id); if (!f) return { ok: false, error: 'not found' };
   const c = name => COLS.indexOf(name) + 1;
   if ('status' in patch) f.sh.getRange(f.row, c('Status')).setValue(patch.status || 'pending');
-  if ('waVerified' in patch) f.sh.getRange(f.row, c('WA verified (min)')).setValue(patch.waVerified == null ? '' : n(patch.waVerified));
+  if ('waVerified' in patch) f.sh.getRange(f.row, c('WA verified')).setValue(patch.waVerified == null ? '' : toDur(patch.waVerified));
   if ('acc' in patch) f.sh.getRange(f.row, c('Accepted lines')).setValue(JSON.stringify(patch.acc || {}));
   if ('accepted' in patch) {
     const a = patch.accepted == null ? '' : n(patch.accepted);
-    f.sh.getRange(f.row, c('Accepted (min)')).setValue(a);
-    f.sh.getRange(f.row, c('Accepted (h:mm)')).setValue(a === '' ? '' : "'" + hm(a));
+    f.sh.getRange(f.row, c('Accepted')).setValue(toDur(a));
   }
   if (patch.status === 'pending') f.sh.getRange(f.row, c('Synced')).setValue('');
   if ('at' in patch) f.sh.getRange(f.row, c('Reviewed at')).setValue(patch.at ? "'" + patch.at : '');
@@ -303,12 +330,12 @@ function listReports() {
   if (sh.getLastRow() < 2) return [];
   const rows = sh.getRange(2, 1, sh.getLastRow() - 1, COLS.length).getDisplayValues();
   const since = Date.now() - CFG.LOOKBACK_DAYS * 864e5;
-  const num = v => (v === '' ? null : Number(v));
+  const num = readMin;
   return rows.filter(r => r[0]).map(r => ({
     id: r[0], submittedAt: r[1], source: r[2], name: r[3], designation: r[4], date: r[5],
     claimed: num(r[6]) || 0, phone: num(r[7]) || 0, meeting: num(r[8]) || 0, zoom: num(r[9]) || 0, personal: num(r[10]) || 0, whatsapp: num(r[11]) || 0,
     note: r[12], zoomLinks: r[13], shotIds: r[14] ? r[14].split(',').filter(String) : [], raw: r[15],
-    state: { status: r[16] || 'pending', waVerified: num(r[17]), acc: r[18] ? JSON.parse(r[18]) : undefined, accepted: num(r[19]), at: r[21] || null }
+    state: { status: r[16] || 'pending', waVerified: num(r[17]), acc: r[18] ? JSON.parse(r[18]) : undefined, accepted: num(r[19]), at: r[20] || null }
   })).filter(r => !r.submittedAt || new Date(r.submittedAt).getTime() >= since);
 }
 

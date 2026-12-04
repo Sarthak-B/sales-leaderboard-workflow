@@ -1,13 +1,15 @@
 import unittest
-from sync_discipline import plan, match_row, to_hms, decide, col_letter, norm_date
+from sync_discipline import read_minutes, plan, match_row, to_hms, decide, col_letter, norm_date
 
-HEADER = ["ID", "Submitted at", "Source", "Name", "Designation", "Date", "Reported (min)", "Phone (min)", "Meeting (min)",
-          "Zoom (min)", "Personal (min)", "WhatsApp (min)", "Note", "Zoom links", "Screenshot IDs", "Original message",
-          "Status", "WA verified (min)", "Accepted lines", "Accepted (min)", "Accepted (h:mm)", "Reviewed at", "Synced"]
+HEADER = ["ID", "Submitted at", "Source", "Name", "Designation", "Date", "Reported", "Phone", "Meeting",
+          "Zoom", "Personal", "WhatsApp", "Note", "Zoom links", "Screenshot IDs", "Original message",
+          "Status", "WA verified", "Accepted lines", "Accepted", "Reviewed at", "Synced"]
 
 def rep(name, date, status, acc, synced=""):
     r = [""] * len(HEADER)
-    r[3], r[5], r[16], r[19], r[22] = name, date, status, str(acc), synced
+    # The sheet shows durations as "6h 12m"; the agent must read that format.
+    acc_txt = f"{acc // 60}h {acc % 60:02d}m" if isinstance(acc, int) else str(acc)
+    r[3], r[5], r[16], r[19], r[21] = name, date, status, acc_txt, synced
     return r
 
 TABS = {
@@ -26,6 +28,10 @@ class T(unittest.TestCase):
         self.assertEqual(col_letter(0), "A"); self.assertEqual(col_letter(26), "AA")
         self.assertEqual(norm_date("'3/12/2026"), "03/12/2026")
         self.assertEqual(decide("", 10), "write"); self.assertEqual(decide("05:27:00", 327), "same"); self.assertEqual(decide("05:00:00", 327), "conflict")
+
+    def test_read_minutes(self):
+        self.assertEqual(read_minutes("6h 04m"), 364); self.assertEqual(read_minutes("28h 28m"), 1708)
+        self.assertEqual(read_minutes("5:27"), 327); self.assertEqual(read_minutes("327"), 327); self.assertIsNone(read_minutes(""))
 
     def test_names(self):
         names = ["Asha", "Rohan Verma", "Rohit"]

@@ -100,10 +100,19 @@ def col_letter(i: int) -> str:
     return s
 
 
+def read_minutes(v: str):
+    """'6h 04m' (how the sheet shows durations), '6:04' or a plain minute count -> minutes."""
+    t = str(v or "").strip()
+    m = re.match(r"^(\d+)h\s*(\d+)m$", t) or re.match(r"^(\d+):(\d{2})(?::\d{2})?$", t)
+    if m:
+        return int(m.group(1)) * 60 + int(m.group(2))
+    return int(round(float(t))) if re.match(r"^\d+(\.\d+)?$", t) else None
+
+
 def plan(report_rows: list[list[str]], header: list[str], tabs: dict, aliases: dict):
     """Return (actions, report_marks). Pure: no I/O."""
     h = {name: i for i, name in enumerate(header)}
-    need = ["Name", "Date", "Status", "Accepted (min)", "Synced"]
+    need = ["Name", "Date", "Status", "Accepted", "Synced"]
     missing = [n for n in need if n not in h]
     if missing:
         raise SystemExit(f"Daily Reports is missing columns: {missing}. Update Code.gs and run setup().")
@@ -112,10 +121,9 @@ def plan(report_rows: list[list[str]], header: list[str], tabs: dict, aliases: d
         r = r + [""] * (len(header) - len(r))
         if r[h["Status"]].strip().lower() != "approved" or r[h["Synced"]].strip():
             continue
-        try:
-            acc = int(float(r[h["Accepted (min)"]]))
-        except ValueError:
-            marks.append((ri, "skipped: no accepted minutes"))
+        acc = read_minutes(r[h["Accepted"]])
+        if acc is None:
+            marks.append((ri, "skipped: no accepted time"))
             continue
         date = norm_date(r[h["Date"]])
         tab, col = find_target(tabs, date) if date else (None, None)
