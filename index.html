@@ -407,6 +407,23 @@ details.rawd summary::before{content:"▸ "} details.rawd[open] summary::before{
 .dial.bump{animation:bump .18s var(--ease)}
 @keyframes bump{50%{transform:scale(1.015)}}
 
+/* wheel pickers (alarm style) */
+.wpair{display:flex;gap:6px;align-items:flex-start}
+.wcol{display:flex;flex-direction:column;align-items:center}
+.whd{font:700 11px var(--body);letter-spacing:.14em;color:var(--ink-3);margin-bottom:4px}
+.wheel{width:64px;overflow-y:scroll;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch;outline:0;cursor:grab;touch-action:pan-y;
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 30%,#000 70%,transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 30%,#000 70%,transparent 100%)}
+.wheel::-webkit-scrollbar{display:none}
+.wpair:not(.big) .wheel{-webkit-mask-image:linear-gradient(to bottom,transparent 0,rgba(0,0,0,.85) 22%,#000 40%,#000 60%,rgba(0,0,0,.85) 78%,transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,rgba(0,0,0,.85) 22%,#000 40%,#000 60%,rgba(0,0,0,.85) 78%,transparent 100%)}
+.wheel.drag{cursor:grabbing;scroll-snap-type:none}
+.wheel:focus-visible{border-radius:12px;box-shadow:inset 0 0 0 1px rgba(48,203,75,.5)}
+.wi{height:var(--ih);display:flex;align-items:center;justify-content:center;scroll-snap-align:center;font:500 22px var(--body);color:var(--ink-3);font-variant-numeric:tabular-nums;user-select:none;-webkit-user-select:none;transition:color .15s;will-change:transform,opacity}
+.wi.on{color:var(--ink);font-weight:600}
+.wpair.big{gap:28px}
+.wpair.big .wheel{width:100px}
+.wpair.big .wi{font-size:34px;font-weight:400}
+.wpair.big .wi.on{font-size:44px;font-weight:500}
+.wpair.big .whd{font-size:13px;margin-bottom:8px}
 /* time rows (form) */
 .trows{display:flex;flex-direction:column;gap:10px}
 .trow{display:grid;grid-template-columns:1fr auto auto;gap:20px;align-items:center;padding:14px 18px 14px 20px;border-radius:20px;background:var(--bg);border:1px solid var(--line);transition:border-color .3s,background .3s;position:relative;overflow:hidden}
@@ -533,7 +550,6 @@ dialog.paste-d textarea{min-height:240px;font:13px/1.55 ui-monospace,Menlo,monos
   .dd{max-height:100dvh;height:100dvh;overflow-y:auto;-webkit-overflow-scrolling:touch}
   .dd-shots{padding:22px 18px}.dd-shots .eyebrow,.dd-shots h3{padding-right:52px}.dd-dial{padding:22px 18px 40px}
   .dd .x{position:fixed;top:12px;right:12px;background:var(--bg-2)}
-  #ddPair .dial{zoom:.78}
   .cmp{flex-wrap:wrap}.cmp div{min-width:calc(50% - 5px)}
   dialog.paste-d{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0;border:0;padding:24px 18px}
   .gate{padding:28px 20px}.gate form{flex-direction:column}
@@ -542,19 +558,18 @@ dialog.paste-d textarea{min-height:240px;font:13px/1.55 ui-monospace,Menlo,monos
 }
 @media (max-width:600px){
   .f2{grid-template-columns:1fr}
-  .trow{grid-template-columns:1fr}
-  .trow .tl{flex-direction:row;align-items:baseline;justify-content:space-between;flex-wrap:wrap}
-  .trow .dd-pair{justify-content:center}
+  .trow{grid-template-columns:1fr auto;padding:12px 14px}
+  .trow .tl b{font-size:26px}
+  .wheel{width:54px}.wi{font-size:20px}
+  .wpair.big{gap:18px}.wpair.big .wheel{width:84px}.wpair.big .wi{font-size:28px}.wpair.big .wi.on{font-size:36px}
 }
 @media (max-width:420px){
   .view{padding-left:14px;padding-right:14px}
   .stats{gap:8px}.stat .v{font-size:30px}.stat .s{font-size:11.5px}
   .rc-totals .tot span{font-size:8.5px;letter-spacing:.1em}
   .shots{grid-template-columns:1fr 1fr;gap:8px}
-  #ddPair .dial{zoom:.66}
-  .trow .dd-pair .dial{zoom:.92}
 }
-@media (max-width:360px){.trow .dd-pair .dial{zoom:.82}.mnav a,.mnav button{font-size:10.5px}}
+@media (max-width:360px){.mnav a,.mnav button{font-size:10.5px}}
 @media (hover:none){.row:hover,.alert:hover{transform:none}.btn:hover{transform:none}}
 </style>
 <noscript><style>.curtain{display:none}.view{opacity:1;visibility:visible;position:relative}</style></noscript>
@@ -618,7 +633,7 @@ dialog.paste-d textarea{min-height:240px;font:13px/1.55 ui-monospace,Menlo,monos
       <section class="view" id="v-report" data-title="Submit daily report">
         <div class="head">
           <div><div class="eyebrow">02 / For the sales team</div><h2 class="split" style="margin-top:16px">Report your day <em>in a minute.</em></h2></div>
-          <p class="lead" data-reveal>Turn the dials for each kind of call: the big dial sets minutes, the small one sets hours. Your total adds itself up. Zoom calls need their recording link, and WhatsApp calls need screenshots of the call log.</p>
+          <p class="lead" data-reveal>Scroll the hour and minute wheels for each kind of call, just like setting an alarm. Your total adds itself up. Zoom calls need their recording link, and WhatsApp calls need screenshots of the call log.</p>
         </div>
         <div class="formwrap">
           <form class="formcol" id="repForm" autocomplete="off">
@@ -661,14 +676,14 @@ dialog.paste-d textarea{min-height:240px;font:13px/1.55 ui-monospace,Menlo,monos
       <h3 id="ddWho"></h3>
       <p id="ddMeta"></p>
       <div class="shots" id="ddShots"></div>
-      <div class="ocr-sum" id="ocrSum" hidden><span>Ticked durations add up to</span><b id="ocrTotal">0m</b><span class="sp"></span><button class="btn sm primary" id="ocrApply">Set dials to this</button></div>
+      <div class="ocr-sum" id="ocrSum" hidden><span>Ticked durations add up to</span><b id="ocrTotal">0m</b><span class="sp"></span><button class="btn sm primary" id="ocrApply">Set wheels to this</button></div>
       <label class="drop" id="ddDrop" style="margin-top:16px"><input type="file" accept="image/*" multiple hidden id="ddFiles"><span style="font-size:22px">🖼️</span><span>Add screenshots they sent you</span></label>
     </div>
     <div class="dd-dial">
       <div class="eyebrow">Verified WhatsApp time</div>
       <div class="dd-pair" id="ddPair"></div>
       <div class="cmp"><div><span>They claimed</span><b id="ddClaim">—</b></div><div><span>Read from screenshots</span><b id="ddRead">—</b></div><div><span>You verified</span><b id="ddVer" style="color:var(--acid)">—</b></div></div>
-      <p class="dial-help">Drag the dials. The big one sets minutes and rolls into hours when it passes 60; the small one sets hours. The scroll wheel and arrow keys work too (hold Shift for 5-minute steps).</p>
+      <p class="dial-help">Scroll the wheels like an alarm clock: swipe on a phone, use the trackpad or mouse wheel, drag, tap a number, or use the arrow keys.</p>
       <button class="btn primary" id="dialSave" style="width:100%;justify-content:center">Save verified WhatsApp time</button>
     </div>
   </div>
@@ -712,66 +727,72 @@ const FIELDS=[['phone','Phone','#30CB4B'],['meeting','Meeting','#B8A6F6'],['zoom
    ========================================================= */
 let actx=null;
 function audio(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume()}catch(e){}return actx}
-function click(heavy){
+function click(){
   const a=audio();if(!a)return;const t=a.currentTime;
-  const len=Math.floor(a.sampleRate*.012),buf=a.createBuffer(1,len,a.sampleRate),d=buf.getChannelData(0);
-  for(let i=0;i<len;i++){d[i]=(Math.random()*2-1)*Math.pow(1-i/len,6)}
+  const len=Math.floor(a.sampleRate*.006),buf=a.createBuffer(1,len,a.sampleRate),d=buf.getChannelData(0);
+  for(let i=0;i<len;i++){d[i]=(Math.random()*2-1)*Math.pow(1-i/len,4)}
   const src=a.createBufferSource();src.buffer=buf;
-  const bp=a.createBiquadFilter();bp.type='bandpass';bp.frequency.value=heavy?1500:3200+Math.random()*300;bp.Q.value=heavy?3:5;
-  const g=a.createGain();g.gain.value=heavy?.9:.55;
-  const o=a.createOscillator(),og=a.createGain();o.type='sine';o.frequency.setValueAtTime(heavy?180:420,t);og.gain.setValueAtTime(heavy?.25:.08,t);og.gain.exponentialRampToValueAtTime(.0001,t+.03);
-  src.connect(bp);bp.connect(g);g.connect(a.destination);o.connect(og);og.connect(a.destination);
-  src.start(t);o.start(t);o.stop(t+.035);
+  const hp=a.createBiquadFilter();hp.type='highpass';hp.frequency.value=2600;hp.Q.value=.7;
+  const bp=a.createBiquadFilter();bp.type='bandpass';bp.frequency.value=5200+Math.random()*400;bp.Q.value=1.4;
+  const g=a.createGain();g.gain.value=.22;
+  src.connect(hp);hp.connect(bp);bp.connect(g);g.connect(a.destination);src.start(t);
 }
 const hapLbl=document.getElementById('hapticLbl');let lastHap=0;
-function haptic(heavy){
+function haptic(){
   const now=performance.now();if(now-lastHap<28)return;lastHap=now;
-  try{if(navigator.vibrate){navigator.vibrate(heavy?18:9);return}}catch(e){}
+  try{if(navigator.vibrate){navigator.vibrate(6);return}}catch(e){}
   try{hapLbl.click()}catch(e){} // iOS 18+ Safari: toggling a native switch gives a system haptic tap
 }
-function tick(heavy){click(heavy);haptic(heavy)}
+function tick(){click();haptic()}
 
 /* =========================================================
    Dial pair: hours + minutes bound to one total (minutes)
    ========================================================= */
-function Dial(el,{size,turn,major,labels,heavy,onStep,read}){
-  el.classList.add('dial');el.style.width=el.style.height=size+'px';el.tabIndex=0;el.setAttribute('role','slider');
-  const C=size/2,R=C-6,ns='http://www.w3.org/2000/svg';
-  el.innerHTML=`<svg viewBox="0 0 ${size} ${size}"></svg><div class="rd"><div><b style="font-size:${Math.round(size*.2)}px"></b><span></span></div></div>`;
-  const svg=el.querySelector('svg'),rdB=el.querySelector('.rd b'),rdS=el.querySelector('.rd span');
-  let ticks='';const n=turn;
-  for(let i=0;i<n;i++){const a=i/n*Math.PI*2-Math.PI/2,big=i%major===0,r1=R-(big?size*.085:size*.05),r2=R-size*.02;
-    ticks+=`<line class="tk ${big?'big':''}" data-i="${i}" x1="${C+r1*Math.cos(a)}" y1="${C+r1*Math.sin(a)}" x2="${C+r2*Math.cos(a)}" y2="${C+r2*Math.sin(a)}" stroke-width="${big?Math.max(2,size*.012):Math.max(1.2,size*.006)}"/>`;
-    if(labels&&big) ticks+=`<text class="num" x="${C+(R-size*.15)*Math.cos(a)}" y="${C+(R-size*.15)*Math.sin(a)+size*.022}" text-anchor="middle" font-size="${Math.max(9,size*.055)}">${i}</text>`;}
-  const ar=R-size*.2;
-  svg.innerHTML=`<circle class="face" cx="${C}" cy="${C}" r="${R}"/>${ticks}<path class="arc" stroke-width="${Math.max(4,size*.035)}"/><g class="hand"><line x1="${C}" y1="${C-ar+size*.02}" x2="${C}" y2="${C-R+size*.06}" stroke="#F4F0E8" stroke-width="${Math.max(2,size*.012)}" stroke-linecap="round"/><circle class="knob" cx="${C}" cy="${C-R+size*.06}" r="${Math.max(7,size*.045)}" stroke-width="3"/></g>`;
-  const arc=svg.querySelector('.arc'),hand=svg.querySelector('.hand'),tks=[...svg.querySelectorAll('.tk')];
-  function draw(pos,full,label,sub){ // pos: 0..turn (position on face), full: whether a full lap is done
-    const a=pos/turn*360;hand.setAttribute('transform',`rotate(${a} ${C} ${C})`);
-    if(pos>0){const e=a*Math.PI/180-Math.PI/2,lg=a>180?1:0;arc.setAttribute('d',`M${C} ${C-ar} A${ar} ${ar} 0 ${lg} 1 ${C+ar*Math.cos(e)} ${C+ar*Math.sin(e)}`)}else arc.setAttribute('d','');
-    tks.forEach((t,i)=>t.classList.toggle('on',full||i<pos||(i===0&&pos>0)));
-    rdB.textContent=label;rdS.textContent=sub||'';el.setAttribute('aria-valuetext',label);
+function Wheel(host,{count,loop,item,rows,fmt,onChange}){
+  const REP=loop?9:1,mid=loop?Math.floor(REP/2)*count:0,pad=item*Math.floor(rows/2);
+  host.classList.add('wheel');host.style.setProperty('--ih',item+'px');host.style.height=item*rows+'px';
+  host.tabIndex=0;host.setAttribute('role','spinbutton');
+  let html='';for(let r=0;r<REP;r++)for(let v=0;v<count;v++)html+=`<div class="wi">${fmt(v)}</div>`;
+  host.innerHTML=`<div class="wsp" style="height:${pad}px"></div>${html}<div class="wsp" style="height:${pad}px"></div>`;
+  const items=[...host.querySelectorAll('.wi')];
+  let val=0,silent=false,raf=0,endT=0;
+  const idx=()=>Math.round(host.scrollTop/item);
+  function paint(){raf=0;const c=host.scrollTop/item,lo=Math.max(0,Math.floor(c)-4),hi=Math.min(items.length-1,Math.ceil(c)+4);
+    for(let i=lo;i<=hi;i++){const d=Math.min(Math.abs(i-c),3),el=items[i];el.style.opacity=(1-d*.26).toFixed(3);el.style.transform=`scale(${(1-d*.12).toFixed(3)})`;el.classList.toggle('on',d<.5)}}
+  function onScroll(){
+    if(!raf)raf=requestAnimationFrame(paint);
+    const v=((idx()%count)+count)%count;
+    if(v!==val){val=v;if(!silent){tick();onChange&&onChange(val)}}
+    clearTimeout(endT);endT=setTimeout(recentre,140);
   }
-  // interaction
-  let last=null,acc=0;const step=360/turn;
-  const ang=e=>{const r=el.getBoundingClientRect();return Math.atan2(e.clientY-(r.top+r.height/2),e.clientX-(r.left+r.width/2))*180/Math.PI};
-  el.addEventListener('pointerdown',e=>{if(el.dataset.off)return;e.preventDefault();audio();last=ang(e);acc=0;el.setPointerCapture(e.pointerId);el.classList.add('grab');el.focus({preventScroll:true})});
-  el.addEventListener('pointermove',e=>{if(last==null)return;const a=ang(e);let d=a-last;if(d>180)d-=360;if(d<-180)d+=360;last=a;acc+=d;
-    while(acc>=step){acc-=step;onStep(1)} while(acc<=-step){acc+=step;onStep(-1)}});
-  const end=()=>{last=null;el.classList.remove('grab')};el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
-  el.addEventListener('wheel',e=>{if(el.dataset.off)return;e.preventDefault();audio();const k=e.shiftKey?5:1;onStep(e.deltaY<0||e.deltaX<0?k:-k)},{passive:false});
-  el.addEventListener('keydown',e=>{const m={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1,PageUp:5,PageDown:-5};if(m[e.key]){e.preventDefault();audio();onStep(m[e.key]*(e.shiftKey?5:1))}});
-  return {draw};
+  function recentre(){if(!loop)return;const i=idx();if(i<count||i>=count*(REP-1)){silent=true;host.scrollTop=(mid+val)*item;requestAnimationFrame(()=>{silent=false;paint()})}}
+  host.addEventListener('scroll',onScroll,{passive:true});
+  // desktop mouse drag (touch & trackpads scroll natively)
+  let dragY=null,startTop=0;
+  host.addEventListener('pointerdown',e=>{audio();if(e.pointerType!=='mouse')return;dragY=e.clientY;startTop=host.scrollTop;host.setPointerCapture(e.pointerId);host.classList.add('drag')});
+  host.addEventListener('pointermove',e=>{if(dragY==null)return;host.scrollTop=startTop-(e.clientY-dragY)});
+  const up=()=>{if(dragY==null)return;dragY=null;host.classList.remove('drag');host.scrollTo({top:idx()*item,behavior:'smooth'})};
+  host.addEventListener('pointerup',up);host.addEventListener('pointercancel',up);
+  host.addEventListener('wheel',()=>audio(),{passive:true});host.addEventListener('touchstart',()=>audio(),{passive:true});
+  host.addEventListener('keydown',e=>{const m={ArrowUp:-1,ArrowDown:1,PageUp:-5,PageDown:5};if(m[e.key]){e.preventDefault();audio();host.scrollTo({top:(idx()+m[e.key])*item,behavior:'smooth'})}});
+  items.forEach((el,i)=>el.addEventListener('click',()=>{if(dragY==null)host.scrollTo({top:i*item,behavior:'smooth'})}));
+  let pending=null;
+  function apply(v){silent=true;host.scrollTop=(mid+v)*item;paint();requestAnimationFrame(()=>requestAnimationFrame(()=>{silent=false}))}
+  function set(v){v=Math.max(0,Math.min(count-1,v));val=v;if(!host.clientHeight){pending=v;return}pending=null;apply(v)}
+  new ResizeObserver(()=>{if(host.clientHeight&&pending!=null){const v=pending;pending=null;apply(v)}}).observe(host);
+  set(0);
+  return{get:()=>val,set};
 }
-function DialPair(host,{min=110,hr=82,max=16*60,value=0,onChange,showLbls=true}){
-  host.innerHTML=`<div class="dcol"><div class="dh"></div>${showLbls?'<div class="dlbl">Hours</div>':''}</div><div class="dcol"><div class="dm"></div>${showLbls?'<div class="dlbl">Minutes</div>':''}</div>`;
-  let total=value;
-  const set=(v,heavy)=>{v=Math.max(0,Math.min(max,v));if(v===total)return false;const hrChange=Math.floor(v/60)!==Math.floor(total/60);total=v;tick(heavy||hrChange);render();onChange&&onChange(total);return true};
-  const H=Dial(host.querySelector('.dh'),{size:hr,turn:12,major:3,labels:hr>=120,heavy:true,onStep:d=>set(total+d*60,true)});
-  const M=Dial(host.querySelector('.dm'),{size:min,turn:60,major:5,labels:min>=150,onStep:d=>set(total+d)});
-  function render(){const h=Math.floor(total/60),m=total%60;H.draw(Math.min(h,12),h>=12,h+'h','');M.draw(m,false,String(m).padStart(2,'0'),'min')}
-  render();
-  return {get:()=>total,set:v=>{total=Math.max(0,Math.min(max,v));render();onChange&&onChange(total)}};
+function DialPair(host,{max=16*60,value=0,onChange,item=44,rows=3,big=false}){
+  const H=Math.floor(max/60);
+  host.classList.add('wpair');if(big)host.classList.add('big');
+  host.innerHTML=`<div class="wcol"><div class="whd">H</div><div class="wh"></div></div><div class="wcol"><div class="whd">M</div><div class="wm"></div></div>`;
+  let h=0,m=0;const emit=()=>onChange&&onChange(h*60+m);
+  const wh=Wheel(host.querySelector('.wh'),{count:H+1,loop:false,item,rows,fmt:v=>String(v).padStart(2,'0'),onChange:v=>{h=v;emit()}});
+  const wm=Wheel(host.querySelector('.wm'),{count:60,loop:true,item,rows,fmt:v=>String(v).padStart(2,'0'),onChange:v=>{m=v;emit()}});
+  const api={get:()=>Math.min(max,h*60+m),set:v=>{v=Math.max(0,Math.min(max,Math.round(v)));h=Math.floor(v/60);m=v%60;wh.set(h);wm.set(m);emit()}};
+  if(value)api.set(value);
+  return api;
 }
 
 /* =========================================================
@@ -946,7 +967,7 @@ function bindVerify(){
    WhatsApp verification dialog + OCR
    ========================================================= */
 let dialId=null,ddPair=null,ocrFound={};
-ddPair=DialPair($('#ddPair'),{min:230,hr:150,max:12*60,onChange:v=>$('#ddVer').textContent=fmtL(v)});
+ddPair=DialPair($('#ddPair'),{max:12*60,item:58,rows:5,big:true,onChange:v=>$('#ddVer').textContent=fmtL(v)});
 let tessP=null;
 function loadTess(){if(window.Tesseract)return Promise.resolve();if(tessP)return tessP;tessP=new Promise((res,rej)=>{const s=document.createElement('script');s.src=OCR_SRC;s.onload=res;s.onerror=()=>{tessP=null;rej(new Error('ocr'))};document.head.append(s)});return tessP}
 function durationsFrom(text){
@@ -989,11 +1010,11 @@ async function renderShots(r){
 }
 $('#ddShots').addEventListener('click',e=>{const im=e.target.closest('.im');if(im)im.parentNode.classList.toggle('big')});
 $('#ddShots').addEventListener('change',e=>{const c=e.target.closest('[data-o]');if(!c)return;ocrFound[c.dataset.o][+c.dataset.j].on=c.checked;renderOcrSum()});
-$('#ocrApply').addEventListener('click',()=>{ddPair.set(ocrTotal());tick(true)});
+$('#ocrApply').addEventListener('click',()=>{ddPair.set(ocrTotal());tick()});
 function openDial(id){
   const r=allReports().find(x=>x.id===id);if(!r)return;dialId=id;ocrFound={};
   ddPair.set(r.state.waVerified??0);
-  $('#ddWho').textContent=`${r.name}, ${r.date}`;$('#ddMeta').textContent=`Claimed ${fmtL(r.whatsapp)} of WhatsApp calls. Durations found in the screenshots are listed under each one; tick the ones that are real calls, then check the total on the dials.`;
+  $('#ddWho').textContent=`${r.name}, ${r.date}`;$('#ddMeta').textContent=`Claimed ${fmtL(r.whatsapp)} of WhatsApp calls. Durations found in the screenshots are listed under each one; tick the ones that are real calls, then check the total on the wheels.`;
   $('#ddClaim').textContent=fmtL(r.whatsapp);$('#ddRead').textContent='—';
   renderShots(r);
   const d=$('#dialD');d.showModal();try{history.pushState({v:current,dlg:1},'')}catch(e){}
@@ -1024,8 +1045,8 @@ $('#pasteGo').addEventListener('click',async()=>{const t=$('#pasteTxt').value.tr
    ========================================================= */
 const vals={};const pairs={};
 $('#trows').innerHTML=FIELDS.map(([k,l,c])=>`<div class="trow" data-k="${k}" style="--c:${c}"><div class="tl"><span>${l}</span><b data-v="${k}">0<small>h</small>00<small>m</small></b><button type="button" class="clr" data-clr="${k}">Reset</button></div><div class="dd-pair" data-p="${k}" style="gap:14px"></div></div>`).join('');
-FIELDS.forEach(([k])=>{vals[k]=0;pairs[k]=DialPair($(`[data-p="${k}"]`),{min:110,hr:78,max:16*60,onChange:v=>{vals[k]=v;const b=$(`[data-v="${k}"]`);b.innerHTML=`${Math.floor(v/60)}<small>h</small>${String(v%60).padStart(2,'0')}<small>m</small>`;b.closest('.trow').classList.toggle('has',v>0);live()}})});
-$('#trows').addEventListener('click',e=>{const b=e.target.closest('[data-clr]');if(b){pairs[b.dataset.clr].set(0);tick(true)}});
+FIELDS.forEach(([k])=>{vals[k]=0;pairs[k]=DialPair($(`[data-p="${k}"]`),{max:16*60,item:42,rows:3,onChange:v=>{vals[k]=v;const b=$(`[data-v="${k}"]`);b.innerHTML=`${Math.floor(v/60)}<small>h</small>${String(v%60).padStart(2,'0')}<small>m</small>`;b.closest('.trow').classList.toggle('has',v>0);live()}})});
+$('#trows').addEventListener('click',e=>{const b=e.target.closest('[data-clr]');if(b){pairs[b.dataset.clr].set(0);tick()}});
 function fillNames(){const s=$('#fName');const cur=s.value;s.innerHTML=roster().length?roster().map(x=>`<option>${esc(x.name)}</option>`).join(''):'<option value="">Type your name below</option>';
   if(!roster().length){s.outerHTML='<input class="in" name="name" id="fName" required placeholder="Your full name">'}else if(cur)s.value=cur}
 let formShots=[];
