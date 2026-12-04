@@ -16,6 +16,7 @@
  *               approve / send back.
  *  - addShots : (HR PIN) extra screenshots for a report.
  *  - shot     : (HR PIN) one screenshot as a data URL.
+ *  - roster   : team names for the report form's name picker (no PIN, names only).
  *  - auth     : (HR PIN) quick PIN check, no data.
  *  - delete   : (HR PIN) remove one report row; its screenshots go to Drive's bin.
  *  - reset    : (HR PIN, confirm: "RESET") remove every report row and bin all screenshots.
@@ -64,6 +65,8 @@ function doGet(e) {
   const p = e.parameter || {};
   try {
     if (p.action === 'ping') return out({ ok: true });
+    // Team names for the report form's name picker (names only, no hours) — open to the sales team.
+    if (p.action === 'roster') return out({ ok: true, roster: (sheetData().roster || []).map(x => ({ name: x.name, designation: x.designation })) });
     if (!pinOk(p.pin)) return out({ ok: false, error: 'pin' });
     if (p.action === 'auth') return out({ ok: true });
     if (p.action === 'list') return out({ ok: true, reports: listReports(), data: sheetData() });

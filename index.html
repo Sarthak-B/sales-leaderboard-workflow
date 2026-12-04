@@ -511,6 +511,36 @@ dialog.pin-d::backdrop{background:rgba(5,6,9,.72);backdrop-filter:blur(8px)}
 .pin-x:hover{color:var(--ink)}
 @media (max-width:420px){.pin-boxes{gap:9px}.pin-boxes input{width:52px;height:60px}.pin-card{padding:30px 20px 24px}}
 .btn.busy{pointer-events:none;opacity:.92}
+.date-pill{position:relative;display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 14px;border:0;border-radius:999px;background:var(--bg-2);color:var(--ink);font:600 13.5px/1 inherit;font-family:inherit;cursor:pointer;transition:background .2s,color .2s}
+.date-pill:hover{background:var(--line)}
+.date-pill svg{width:16px;height:16px;color:var(--acid);flex:none}
+.date-pill .chev{width:14px;height:14px;color:var(--ink-3)}
+.date-pill input{position:absolute;inset:0;opacity:0;pointer-events:none;width:100%;height:100%;border:0}
+.dp-lab{white-space:nowrap}
+div.fl{display:flex;flex-direction:column;gap:7px;font:700 10.5px var(--body);letter-spacing:.16em;text-transform:uppercase;color:var(--ink-3)}
+.combo{position:relative;text-transform:none;letter-spacing:0}
+.fl>.combo .in{margin-top:0}
+.combo .in{width:100%;padding-right:46px}
+.combo-btn{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:36px;height:36px;border-radius:10px;border:0;background:transparent;color:var(--ink-3);display:grid;place-items:center;cursor:pointer;transition:transform .25s,color .2s,background .2s}
+.combo-btn svg{width:17px;height:17px;transition:transform .25s}
+.combo-btn:hover{color:var(--ink);background:var(--bg-2)}
+.combo.open .combo-btn svg{transform:rotate(180deg)}
+.combo-btn[hidden]{display:none}
+.combo-list{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:40;max-height:264px;overflow-y:auto;padding:6px;border-radius:16px;background:var(--bg-2);border:1px solid var(--line-2);box-shadow:0 24px 48px -18px rgba(0,0,0,.6);animation:comboin .18s ease-out}
+.combo-list[hidden]{display:none}
+@keyframes comboin{from{opacity:0;transform:translateY(-4px)}}
+.combo-list button{display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;border:0;border-radius:11px;background:transparent;color:var(--ink);font:500 14px/1.2 inherit;font-family:inherit;text-align:left;cursor:pointer}
+.combo-list button:hover,.combo-list button.hi{background:var(--line)}
+.combo-list button.sel{color:var(--acid)}
+.combo-list .av{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-weight:700;font-size:12px;background:var(--gtint,rgba(48,203,75,.12));color:var(--acid);flex:none}
+.tmx{display:inline-flex;align-items:baseline;gap:0;white-space:nowrap}
+.tmx .hu{font-family:var(--body);font-style:normal;font-weight:600;font-size:.3em;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);margin:0 .9em 0 .35em}
+.tmx .hu:last-child{margin-right:0}
+.tmx .hn{font:inherit;color:inherit;letter-spacing:inherit}
+.trow .tl b .tmx{font:inherit;letter-spacing:inherit;color:inherit;text-transform:none}
+.trow .tl b .tmx .hn{font:inherit;letter-spacing:inherit;color:inherit;text-transform:none}
+.trow .tl b .tmx .hu{font:600 .36em var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);margin:0 .7em 0 .3em}
+.trow .tl b .tmx .hu:last-child{margin-right:0}
 .fl-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .na-tg{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--ink-2);cursor:pointer;padding:5px 11px 5px 8px;border-radius:999px;border:1px solid var(--line-2);background:var(--bg-2);user-select:none}
 .na-tg input{appearance:none;-webkit-appearance:none;width:16px;height:16px;border-radius:5px;border:1.5px solid var(--line-2);margin:0;display:grid;place-items:center;cursor:pointer;transition:background .2s,border-color .2s}
@@ -847,8 +877,8 @@ dialog.dial-d::backdrop,dialog.paste-d::backdrop{background:var(--backdrop);back
               <button role="tab" data-f="all" aria-selected="false">All</button>
             </div>
             <div class="sp"></div>
-            <label class="crumb" for="dayPick">Who reported on</label>
-            <input type="date" class="search" id="dayPick" style="min-width:0">
+            <span class="crumb dp-lab">Who reported on</span>
+            <button type="button" class="date-pill" id="dayBtn" aria-label="Pick the day"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span id="dayLbl">Today</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg><input type="date" id="dayPick" tabindex="-1" aria-hidden="true"></button>
           </div>
           <div class="card" id="missingCard" data-reveal style="margin-bottom:16px"></div>
           <div class="q" id="queue"></div>
@@ -865,7 +895,7 @@ dialog.dial-d::backdrop,dialog.paste-d::backdrop{background:var(--backdrop);back
         <div class="formwrap">
           <form class="formcol" id="repForm" autocomplete="off">
             <div class="card f2" data-reveal>
-              <label class="fl">Name<select class="in" name="name" id="fName" required></select></label>
+              <div class="fl">Name<div class="combo" id="nameCombo"><input class="in" name="name" id="fName" required placeholder="Type or pick your name" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="nameList"><button type="button" class="combo-btn" id="nameBtn" aria-label="Show all names" tabindex="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="combo-list" id="nameList" role="listbox" hidden></div></div></div>
               <label class="fl">Designation<input class="in" name="designation" value="BDA" required></label>
               <label class="fl">Date<input class="in" type="date" name="date" id="fDate" required></label>
               <label class="fl">Leave / note (optional)<input class="in" name="note" placeholder="e.g. half day, event, CL"></label>
@@ -882,7 +912,7 @@ dialog.dial-d::backdrop,dialog.paste-d::backdrop{background:var(--backdrop);back
           </form>
           <div class="card total-live" data-reveal>
             <div class="eyebrow">Your working hours</div>
-            <div class="big" id="liveTotal">0<small>h</small> 00<small>m</small></div>
+            <div class="big" id="liveTotal"></div>
             <div class="stack" id="liveStack"></div>
             <div class="legend" id="liveLegend"></div>
             <div class="preview" id="livePreview"></div>
@@ -1176,6 +1206,8 @@ const RES={ok:['ok','✓ Verified'],bad:['bad','✕ Mismatch'],warn:['warn','! C
    ========================================================= */
 let qFilter='pending';
 const statusOf=r=>r.state.status||'pending';
+function dayLabel(){const v=$('#dayPick').value;if(!v){$('#dayLbl').textContent='Today';return}const[y,m,d]=v.split('-').map(Number),dt=new Date(y,m-1,d),t=new Date();t.setHours(0,0,0,0);
+  const diff=Math.round((t-dt)/864e5);$('#dayLbl').textContent=diff===0?'Today':diff===1?'Yesterday':dt.toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'})}
 function dayStr(){const v=$('#dayPick').value;if(!v)return toDMY(new Date());const[y,m,d]=v.split('-');return `${d}/${m}/${y}`}
 function renderGate(kind){
   $('#vqCount').textContent='·';$('#vqCountM').style.display='none';
@@ -1208,7 +1240,7 @@ pinForm.addEventListener('submit',async e=>{e.preventDefault();const v=pinVal();
   PIN=v;const st=await loadLive();   // one request: checks the PIN and brings the reports
   const j=st==='ok'?{ok:true}:{ok:false,error:st==='pin'?'pin':'down'};
   if(j.ok){pinStore.set(PIN);pinGo.classList.remove('busy');pinGo.classList.add('done');pinGo.querySelector('.pg-t').textContent='Unlocked';pinD.classList.add('ok');try{tick()}catch(e){}
-    setTimeout(()=>{closeDlg(pinD);enableLock();showVerify();toast('HR desk unlocked')},650);return}
+    setTimeout(()=>{closeDlg(pinD);enableLock();showVerify();fillNames();toast('HR desk unlocked')},650);return}
   PIN='';
   pinGo.classList.remove('busy');pinGo.querySelector('.pg-t').textContent='Unlock';pinD.classList.remove('bad');void pinD.offsetWidth;pinD.classList.add('bad');try{navigator.vibrate&&navigator.vibrate([30,40,30])}catch(e){}
   $('#pinSub').classList.add('err');$('#pinSub').textContent=j&&j.error==='pin'?'Wrong PIN. Try again.':"Couldn't reach the sheet. Check the connection.";
@@ -1289,7 +1321,8 @@ function renderQueue(){
 }
 function bindVerify(){
   $('#qTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;qFilter=b.dataset.f;$$('#qTabs button').forEach(x=>x.setAttribute('aria-selected',x===b));renderQueue()});
-  $('#dayPick').value=isoToday();$('#dayPick').addEventListener('change',renderStats);
+  $('#dayPick').value=isoToday();dayLabel();$('#dayPick').addEventListener('change',()=>{dayLabel();renderStats()});
+  $('#dayBtn').addEventListener('click',e=>{const i=$('#dayPick');try{i.showPicker()}catch(err){i.focus();i.click()}});
   $('#queue').addEventListener('change',async e=>{const i=e.target.closest('[data-acc]');if(!i)return;const r=allReports().find(x=>x.id===i.dataset.id);await saveState(r.id,{acc:{...(r.state.acc||{}),[i.dataset.acc]:i.checked}});renderQueue()});
   $('#queue').addEventListener('click',async e=>{
     const t=e.target.closest('[data-dial],[data-approve],[data-return],[data-undo],[data-del]');if(!t)return;
@@ -1387,17 +1420,38 @@ $('#pasteGo').addEventListener('click',async()=>{const t=$('#pasteTxt').value.tr
    Report form (sales)
    ========================================================= */
 const vals={};const pairs={};
-$('#trows').innerHTML=FIELDS.map(([k,l,c])=>`<div class="trow" data-k="${k}" style="--c:${c}"><div class="tl"><span>${l}</span><b data-v="${k}">0<small>h</small>00<small>m</small></b><button type="button" class="clr" data-clr="${k}">Reset</button></div><div class="dd-pair" data-p="${k}" style="gap:14px"></div></div>`).join('');
-FIELDS.forEach(([k])=>{vals[k]=0;pairs[k]=DialPair($(`[data-p="${k}"]`),{max:16*60,item:42,rows:3,onChange:v=>{vals[k]=v;const b=$(`[data-v="${k}"]`);b.innerHTML=`${Math.floor(v/60)}<small>h</small>${String(v%60).padStart(2,'0')}<small>m</small>`;b.closest('.trow').classList.toggle('has',v>0);live()}})});
+$('#trows').innerHTML=FIELDS.map(([k,l,c])=>`<div class="trow" data-k="${k}" style="--c:${c}"><div class="tl"><span>${l}</span><b data-v="${k}">${hmHTML(0)}</b><button type="button" class="clr" data-clr="${k}">Reset</button></div><div class="dd-pair" data-p="${k}" style="gap:14px"></div></div>`).join('');
+FIELDS.forEach(([k])=>{vals[k]=0;pairs[k]=DialPair($(`[data-p="${k}"]`),{max:16*60,item:42,rows:3,onChange:v=>{vals[k]=v;const b=$(`[data-v="${k}"]`);b.innerHTML=hmHTML(v);b.closest('.trow').classList.toggle('has',v>0);live()}})});
 $('#trows').addEventListener('click',e=>{const b=e.target.closest('[data-clr]');if(b){pairs[b.dataset.clr].set(0);tick()}});
-function fillNames(){const s=$('#fName');const cur=s.value;s.innerHTML=roster().length?roster().map(x=>`<option>${esc(x.name)}</option>`).join(''):'<option value="">Type your name below</option>';
-  if(!roster().length){s.outerHTML='<input class="in" name="name" id="fName" required placeholder="Your full name">'}else if(cur)s.value=cur}
+/* Name: type it, or pick it from the team list (both work) */
+let NAMES=[],comboIdx=-1;
+function teamNames(){const r=roster().length?roster():NAMES;return r.map(x=>x.name)}
+function fillNames(){const has=teamNames().length;$('#nameBtn').hidden=!has;$('#fName').placeholder=has?'Type or pick your name':'Your full name'}
+function comboRender(show){const inp=$('#fName'),L=$('#nameList'),q=inp.value.trim().toLowerCase(),all=teamNames();
+  const list=show==='all'||!q?all:all.filter(n=>n.toLowerCase().includes(q)).sort((a,b)=>(b.toLowerCase().startsWith(q))-(a.toLowerCase().startsWith(q)));
+  if(!all.length||!list.length||show===false){L.hidden=true;inp.setAttribute('aria-expanded','false');$('#nameCombo').classList.remove('open');return}
+  comboIdx=Math.min(comboIdx,list.length-1);
+  L.innerHTML=list.map((n,i)=>`<button type="button" role="option" data-name="${esc(n)}" class="${i===comboIdx?'hi':''} ${n===inp.value?'sel':''}"><span class="av">${esc(n[0]||'?')}</span>${esc(n)}</button>`).join('');
+  L.hidden=false;inp.setAttribute('aria-expanded','true');$('#nameCombo').classList.add('open')}
+function comboPick(n){$('#fName').value=n;comboRender(false);live();try{tick()}catch(e){}}
+$('#fName').addEventListener('focus',()=>{comboIdx=-1;comboRender('all')});
+$('#fName').addEventListener('input',()=>{comboIdx=0;comboRender(true);live()});
+$('#fName').addEventListener('keydown',e=>{const L=$('#nameList');const items=[...L.querySelectorAll('[data-name]')];
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(L.hidden){comboRender('all');return}comboIdx=(comboIdx+(e.key==='ArrowDown'?1:-1)+items.length)%items.length;comboRender(true);L.querySelector('.hi')?.scrollIntoView({block:'nearest'})}
+  else if(e.key==='Enter'&&!L.hidden&&items[comboIdx]){e.preventDefault();comboPick(items[comboIdx].dataset.name)}
+  else if(e.key==='Escape'){comboRender(false)}});
+$('#nameBtn').addEventListener('mousedown',e=>e.preventDefault());
+$('#nameBtn').addEventListener('click',()=>{const L=$('#nameList');if(L.hidden){$('#fName').focus();comboRender('all')}else comboRender(false)});
+$('#nameList').addEventListener('mousedown',e=>e.preventDefault());
+$('#nameList').addEventListener('click',e=>{const b=e.target.closest('[data-name]');if(b)comboPick(b.dataset.name)});
+$('#fName').addEventListener('blur',()=>setTimeout(()=>comboRender(false),120));
 let formShots=[];
 function formVals(){const f=new FormData($('#repForm'));const zNA=$('#zoomNA').checked,wNA=$('#waNA').checked;const o={name:f.get('name'),designation:f.get('designation'),note:f.get('note')||'',zoomLinks:zNA?'N/A':(f.get('zoomLinks')||''),zoomNA:zNA,waNA:wNA};
   const [y,m,d]=(f.get('date')||'').split('-');o.date=d?`${d}/${m}/${y}`:'';FIELDS.forEach(([k])=>o[k]=vals[k]);o.claimed=FIELDS.reduce((a,[k])=>a+o[k],0);return o}
+function hmHTML(m){return `<span class="tmx"><span class="hn">${Math.floor((m||0)/60)}</span><span class="hu">hr</span><span class="hn">${String((m||0)%60).padStart(2,'0')}</span><span class="hu">min</span></span>`}
 const minTxt=m=>m?fmtL(m).replace('h ','hr ').replace(/m$/,'min'):'';
 function waText(o){return `Performer Details\n\nName - ${o.name}\nDesignation - ${o.designation}\nDate - ${o.date}\nWorking Hours: *${minTxt(o.claimed)||'0min'}*\nPhone - ${minTxt(o.phone)}\n\nMeeting - ${minTxt(o.meeting)}\nZoom call - ${minTxt(o.zoom)}\nPersonal calls - ${minTxt(o.personal)}\nWhatsApp calls - ${minTxt(o.whatsapp)}${o.note?`\nNote - ${o.note}`:''}`}
-function live(){const o=formVals();$('#liveTotal').innerHTML=`${Math.floor(o.claimed/60)}<small>h</small> ${String(o.claimed%60).padStart(2,'0')}<small>m</small>`;
+function live(){const o=formVals();$('#liveTotal').innerHTML=hmHTML(o.claimed);
   $('#liveStack').innerHTML=FIELDS.map(([k,,c])=>`<i style="width:${o.claimed?o[k]/o.claimed*100:0}%;background:${c}"></i>`).join('');
   $('#liveLegend').innerHTML=FIELDS.filter(([k])=>o[k]).map(([k,l,c])=>`<span><i style="background:${c}"></i>${l} ${fmtL(o[k])}</span>`).join('');
   $('#livePreview').textContent=waText(o)}
@@ -1472,7 +1526,8 @@ const cur=$('#cur');if(matchMedia('(pointer:fine)').matches&&!matchMedia('(prefe
   try{const m=sessionStorage.getItem('hr3.lockmsg');if(m){sessionStorage.removeItem('hr3.lockmsg');setTimeout(()=>toast(m+'. Enter the PIN to continue.'),600)}}catch(e){}
   fillNames();live();bindVerify();
   if(LIVE&&st!=='ok')renderGate(st);else renderQueue();
-  if(LIVE&&PIN){loadLive().then(r=>{if(r==='ok'){enableLock();showVerify()}else{renderGate(r);if(r==='down'){$('#syncHead').textContent='Offline';$('#syncDot').style.background='var(--coral)';$('#syncTxt').textContent="Can't reach the Daily Reports sheet."}}})}
+  if(LIVE)apiGet({action:'roster'}).then(j=>{if(j&&j.ok&&j.roster){NAMES=j.roster;fillNames()}}).catch(()=>{});
+  if(LIVE&&PIN){loadLive().then(r=>{if(r==='ok'){enableLock();showVerify();fillNames()}else{renderGate(r);if(r==='down'){$('#syncHead').textContent='Offline';$('#syncDot').style.background='var(--coral)';$('#syncTxt').textContent="Can't reach the Daily Reports sheet."}}})}
   const start=(window.HR_START||location.hash||'').replace('#','');
   try{history.replaceState({v:ORDER.includes(start)?start:'verify'},'')}catch(e){}
   setTimeout(()=>{$('#curtain').classList.add('lift');show(ORDER.includes(start)?start:'verify',false);
