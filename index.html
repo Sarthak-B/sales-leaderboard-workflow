@@ -892,14 +892,20 @@ const FIELDS=[['phone','Phone','#30CB4B'],['meeting','Meeting','#B8A6F6'],['zoom
    ========================================================= */
 let actx=null;
 function audio(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume()}catch(e){}return actx}
+/* Phones only start Web Audio after a real tap (touchend/click, not touchstart or scroll), so unlock it on the first one.
+   iPhone: the 'playback' audio session lets the tick play even when the ring/silent switch is on. */
+try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+function unlockAudio(){const a=audio();if(!a||a.__u)return;try{const b=a.createBuffer(1,1,a.sampleRate),s=a.createBufferSource();s.buffer=b;s.connect(a.destination);s.start(0);if(a.state==='running')a.__u=1}catch(e){}}
+['pointerup','touchend','click','keydown'].forEach(ev=>addEventListener(ev,unlockAudio,{capture:true,passive:true}));
+const TOUCH=matchMedia('(pointer:coarse)').matches;
 function click(){
-  const a=audio();if(!a)return;const t=a.currentTime;
+  const a=audio();if(!a||a.state!=='running')return;const t=a.currentTime;
   const len=Math.floor(a.sampleRate*.006),buf=a.createBuffer(1,len,a.sampleRate),d=buf.getChannelData(0);
   for(let i=0;i<len;i++){d[i]=(Math.random()*2-1)*Math.pow(1-i/len,4)}
   const src=a.createBufferSource();src.buffer=buf;
   const hp=a.createBiquadFilter();hp.type='highpass';hp.frequency.value=2600;hp.Q.value=.7;
   const bp=a.createBiquadFilter();bp.type='bandpass';bp.frequency.value=5200+Math.random()*400;bp.Q.value=1.4;
-  const g=a.createGain();g.gain.value=.22;
+  const g=a.createGain();g.gain.value=TOUCH?.55:.22; // phone speakers are quieter, same soft tick
   src.connect(hp);hp.connect(bp);bp.connect(g);g.connect(a.destination);src.start(t);
 }
 const hapLbl=document.getElementById('hapticLbl');let lastHap=0;
