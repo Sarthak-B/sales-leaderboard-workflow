@@ -382,8 +382,21 @@ html.team-mode .hr-only{display:none!important}
 .pin-name{width:100%;max-width:300px;margin:0 0 4px;display:none}
 .pin-d.team .pin-name{display:block}
 .pin-d.team .pin-boxes{display:none}
-.pin-name select{width:100%}
-.pin-name.need select{border-color:var(--coral);animation:pinshake .42s}
+.pin-name{max-width:none}
+.who-find{width:100%;margin-bottom:10px}
+.who-list{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-height:260px;overflow:auto;padding:2px}
+.who-list button{display:flex;align-items:center;gap:9px;padding:10px 11px;border-radius:12px;border:1px solid var(--line-2);background:var(--bg-2);color:var(--ink);font:600 13.5px var(--body);text-align:left;cursor:pointer;transition:border-color .2s,background .2s,transform .2s;animation:msIn .25s ease both}
+.who-list button:hover,.who-list button:focus-visible{border-color:var(--acid);background:rgba(48,203,75,.08);outline:0;transform:translateY(-1px)}
+.who-list button i{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;flex:none;font:700 12px var(--body);font-style:normal;background:rgba(48,203,75,.14);color:var(--acid)}
+.who-list button.last{border-color:rgba(48,203,75,.45)}
+.who-list button.busy{opacity:.7;pointer-events:none}
+.who-list button.busy i{animation:spin .8s linear infinite}
+.who-empty{grid-column:1/-1;color:var(--ink-3);font-size:13px;padding:14px;text-align:center;display:flex;align-items:center;justify-content:center;gap:10px}
+.who-empty .sp4{width:14px;height:14px;border-radius:50%;border:2px solid var(--line-2);border-top-color:var(--acid);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.pin-d.team .pin-go{display:none}
+.pin-d.team{width:min(540px,94vw)}
+@media (max-width:480px){.who-list{grid-template-columns:repeat(2,1fr)}}
 .wa-bot.wa-panel{display:block}.wa-bot.wa-panel[hidden]{display:none}
 .sb-from-note,.sb-from button{text-transform:none;letter-spacing:normal;font-weight:500}
 html.team-mode .rc.done{opacity:1;filter:none}
@@ -1083,7 +1096,10 @@ dialog.dial-d::backdrop,dialog.paste-d::backdrop{background:var(--backdrop);back
     <div class="eyebrow" style="justify-content:center" id="pinEyebrow">HR only</div>
     <h2 id="pinTitle">Enter the <em>HR PIN</em></h2>
     <p class="pin-sub" id="pinSub">Unlocks the verify desk on this device until the tab is closed.</p>
-    <label class="pin-name" id="pinName"><select class="in" id="pinWho" aria-label="Your name"><option value="">Choose your name</option></select></label>
+    <div class="pin-name" id="pinName">
+      <input class="in who-find" id="pinFind" type="search" placeholder="Search your name" autocomplete="off" aria-label="Search your name">
+      <div class="who-list" id="whoList" role="listbox" aria-label="Team members"></div>
+    </div>
     <div class="pin-boxes" id="pinBoxes">
       <input inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="PIN digit 1" autocomplete="one-time-code">
       <input inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="PIN digit 2">
@@ -1424,21 +1440,36 @@ const pinD=$('#pinD'),pinIns=[...document.querySelectorAll('#pinBoxes input')],p
 let pinAuto=false;
 function pinVal(){return pinIns.map(i=>i.value).join('')}
 let pinRoleV='hr';
-const PSUB=()=>pinRoleV==='team'?'Pick your name to see how HR checked your reports. No PIN needed: you can look, not change anything.':'Unlocks the verify desk on this device until the tab is closed.';
+const PSUB=()=>pinRoleV==='team'?'Tap your name to see how HR checked your reports. No PIN: you can look, not change anything.':'Unlocks the verify desk on this device until the tab is closed.';
 const PGO=()=>pinRoleV==='team'?'See my reviews':'Unlock';
-function fillWho(){const sel=$('#pinWho');let cur=sel.value;if(!cur){try{cur=localStorage.getItem('hr3.myname')||''}catch(e){}}
-  sel.innerHTML='<option value="">Choose your name</option>'+teamNames().map(n=>`<option>${esc(n)}</option>`).join('');if(cur&&teamNames().includes(cur))sel.value=cur}
+let namesP=null;
+function ensureNames(){if(teamNames().length||!LIVE)return Promise.resolve();if(namesP)return namesP;
+  namesP=apiGet({action:'roster'}).then(j=>{if(j&&j.ok&&j.roster){NAMES=j.roster;fillNames()}}).catch(()=>{}).finally(()=>{namesP=null;if(pinD.open&&pinRoleV==='team')fillWho()});return namesP}
+function fillWho(){const L=$('#whoList'),q=$('#pinFind').value.trim().toLowerCase(),all=teamNames().map(n=>String(n).trim()).filter(Boolean);
+  let last='';try{last=localStorage.getItem('hr3.myname')||''}catch(e){}
+  if(!all.length){L.innerHTML=`<div class="who-empty"><span class="sp4"></span>Loading the team list…</div>`;ensureNames();return}
+  const list=all.filter(n=>!q||n.toLowerCase().includes(q)).sort((a,b)=>(b===last)-(a===last)||(q?(b.toLowerCase().startsWith(q))-(a.toLowerCase().startsWith(q)):0));
+  L.innerHTML=list.length?list.map((n,i)=>`<button type="button" role="option" data-who="${esc(n)}" class="${n===last?'last':''}" style="animation-delay:${Math.min(i,12)*22}ms"><i>${esc(n.slice(0,1).toUpperCase())}</i>${esc(n)}</button>`).join('')
+    :`<div class="who-empty">No one called "${esc(q)}" on the team list. Ask HR.</div>`}
+async function chooseWho(btn){const name=btn.dataset.who;if(pinGo.classList.contains('busy'))return;
+  $$('#whoList button').forEach(b=>b.disabled=true);btn.classList.add('busy');pinGo.classList.add('busy');$('#pinSub').classList.remove('err');$('#pinSub').textContent=`Opening ${name}'s reports…`;try{tick()}catch(e){}
+  const t={name},st=await loadTeam(t);
+  if(st==='ok'){TEAM=t;teamStore.set(t);try{localStorage.setItem('hr3.myname',name)}catch(x){}pinGo.classList.remove('busy');pinD.classList.add('ok');setTimeout(()=>{closeDlg(pinD);enterTeam();toast(`Showing ${name.split(' ')[0]}'s reports`)},450);return}
+  pinGo.classList.remove('busy');btn.classList.remove('busy');$$('#whoList button').forEach(b=>b.disabled=false);
+  $('#pinSub').classList.add('err');$('#pinSub').textContent=st==='name'?"That name isn't on the team list. Ask HR.":"Couldn't reach the sheet. Check the connection and try again."}
+$('#whoList').addEventListener('click',e=>{const b=e.target.closest('[data-who]');if(b)chooseWho(b)});
+$('#pinFind').addEventListener('input',fillWho);
+$('#pinFind').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const b=$('#whoList [data-who]');if(b)chooseWho(b)}});
 function setPinRole(r,keepMsg){pinRoleV=r;pinD.classList.toggle('team',r==='team');$$('#pinRole button').forEach(b=>b.setAttribute('aria-checked',String(b.dataset.role===r)));
   $('#pinEyebrow').textContent=r==='team'?'Sales team · read-only':'HR only';$('#pinTitle').innerHTML=r==='team'?'See your <em>reviews</em>':'Enter the <em>HR PIN</em>';
   pinD.setAttribute('aria-label',r==='team'?'Sales team sign in':'Enter the HR PIN');
   if(!keepMsg){$('#pinSub').classList.remove('err');$('#pinSub').textContent=PSUB()}
   if(!pinGo.classList.contains('busy'))pinGo.querySelector('.pg-t').textContent=PGO();
-  $('#pinName').classList.remove('need');if(r==='team')fillWho()}
+  if(r==='team'){$('#pinFind').value='';fillWho()}}
 function pinReset(){pinIns.forEach(i=>{i.value='';i.classList.remove('f')});pinD.classList.remove('bad','ok');pinGo.classList.remove('busy','done');pinGo.querySelector('.pg-t').textContent=PGO();$('#pinSub').classList.remove('err');$('#pinSub').textContent=PSUB()}
-function openPin(role){if(pinD.open)return;setPinRole(role==='team'?'team':'hr');pinReset();pinD.showModal();requestAnimationFrame(()=>pinD.classList.add('in'));try{history.pushState({v:current,dlg:1},'')}catch(e){}setTimeout(()=>(pinRoleV==='team'?$('#pinWho'):pinIns[0]).focus(),60)}
+function openPin(role){if(pinD.open)return;setPinRole(role==='team'?'team':'hr');pinReset();pinD.showModal();requestAnimationFrame(()=>pinD.classList.add('in'));try{history.pushState({v:current,dlg:1},'')}catch(e){}setTimeout(()=>(pinRoleV==='team'?$('#pinFind'):pinIns[0]).focus(),60)}
 $('#pinRole').addEventListener('click',e=>{const b=e.target.closest('[data-role]');if(!b||b.dataset.role===pinRoleV)return;setPinRole(b.dataset.role);pinReset();try{tick()}catch(x){}
-  setTimeout(()=>(pinRoleV==='team'?$('#pinWho'):pinIns[0]).focus(),40)});
-$('#pinWho').addEventListener('change',()=>{$('#pinName').classList.remove('need');$('#pinSub').classList.remove('err');$('#pinSub').textContent=PSUB();if($('#pinWho').value)pinForm.requestSubmit()});
+  setTimeout(()=>(pinRoleV==='team'?$('#pinFind'):pinIns[0]).focus(),40)});
 pinIns.forEach((inp,i)=>{
   inp.addEventListener('input',()=>{const d=inp.value.replace(/\D/g,'');
     if(d.length>1){d.split('').slice(0,pinIns.length-i).forEach((c,j)=>{pinIns[i+j].value=c;pinIns[i+j].classList.add('f')})}else inp.value=d;
@@ -1454,12 +1485,7 @@ function pinFail(msg){pinGo.classList.remove('busy');pinGo.querySelector('.pg-t'
   $('#pinSub').classList.add('err');$('#pinSub').textContent=msg;pinIns.forEach(i=>{i.value='';i.classList.remove('f')});setTimeout(()=>pinIns[0].focus(),50)}
 function pinOkAnim(after){pinGo.classList.remove('busy');pinGo.classList.add('done');pinGo.querySelector('.pg-t').textContent=pinRoleV==='team'?'Welcome':'Unlocked';pinD.classList.add('ok');try{tick()}catch(e){}setTimeout(()=>{closeDlg(pinD);after()},650)}
 pinForm.addEventListener('submit',async e=>{e.preventDefault();if(pinGo.classList.contains('busy'))return;
-  if(pinRoleV==='team'){const name=$('#pinWho').value;
-    if(!name){$('#pinName').classList.remove('need');void $('#pinName').offsetWidth;$('#pinName').classList.add('need');$('#pinSub').classList.add('err');$('#pinSub').textContent='Choose your name first.';$('#pinWho').focus();return}
-    pinGo.classList.add('busy');pinGo.querySelector('.pg-t').textContent='Checking…';$('#pinSub').classList.remove('err');
-    const t={name},st=await loadTeam(t);
-    if(st==='ok'){TEAM=t;teamStore.set(t);try{localStorage.setItem('hr3.myname',name)}catch(x){}pinOkAnim(()=>{enterTeam();toast(`Showing ${name.split(' ')[0]}'s reports`)});return}
-    pinGo.classList.remove('busy');pinGo.querySelector('.pg-t').textContent=PGO();$('#pinSub').classList.add('err');$('#pinSub').textContent=st==='name'?"That name isn't on the team list. Ask HR.":"Couldn't reach the sheet. Check the connection.";return}
+  if(pinRoleV==='team'){const b=$('#whoList [data-who]');if($('#pinFind').value.trim()&&b)chooseWho(b);return}
   const v=pinVal();if(v.length<pinIns.length)return;
   pinGo.classList.add('busy');pinGo.querySelector('.pg-t').textContent='Checking…';$('#pinSub').classList.remove('err');
   PIN=v;const st=await loadLive();   // one request: checks the PIN and brings the reports
@@ -1959,7 +1985,7 @@ const cur=$('#cur');if(matchMedia('(pointer:fine)').matches&&!matchMedia('(prefe
   try{const m=sessionStorage.getItem('hr3.lockmsg');if(m){sessionStorage.removeItem('hr3.lockmsg');setTimeout(()=>toast(m+'. Enter the PIN to continue.'),600)}}catch(e){}
   fillNames();live();bindVerify();
   if(LIVE&&st!=='ok')renderGate(st);else renderQueue();
-  if(LIVE)apiGet({action:'roster'}).then(j=>{if(j&&j.ok&&j.roster){NAMES=j.roster;fillNames()}}).catch(()=>{});
+  if(LIVE)ensureNames();
   if(LIVE&&TEAM&&!PIN){loadTeam().then(r=>{if(r==='ok')enterTeam();else{TEAM=null;teamStore.set(null);renderGate(r==='down'?'down':'pin')}})}
   if(LIVE&&PIN){loadLive().then(r=>{if(r==='ok'){enableLock();showVerify();fillNames()}else{renderGate(r);if(r==='down'){$('#syncHead').textContent='Offline';$('#syncDot').style.background='var(--coral)';$('#syncTxt').textContent="Can't reach the Daily Reports sheet."}}})}
   const start=(window.HR_START||location.hash||'').replace('#','');
