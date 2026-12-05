@@ -250,8 +250,8 @@ def click(page, locator, what: str) -> None:
     try:
         locator.click(timeout=6000)
         return
-    except Exception:
-        pass
+    except Exception as e:
+        print(f"  first click on {what} did not go through ({type(e).__name__}); covered by {blocker(page, locator)}")
     dismiss_popups(page)
     for _ in range(3):
         try:
@@ -286,7 +286,11 @@ def pick_date(page, which: int, d: dt.date) -> None:
     page.locator("select.monthselect:visible").first.select_option(str(d.month - 1))
     page.locator("select.yearselect:visible").first.select_option(str(d.year))
     page.wait_for_timeout(300)
-    page.locator("td.available:not(.off):visible").filter(has_text=re.compile(rf"^\s*{d.day}\s*$")).first.click()
+    day = page.locator("td.available:not(.off):visible").filter(has_text=re.compile(rf"^\s*{d.day}\s*$")).first
+    try:
+        click(page, day, f"day {d.day} in the calendar")
+    except RuntimeError:
+        day.evaluate("el => el.click()")   # the calendar's own click handler
     page.wait_for_timeout(400)
     want = d.strftime("%d %b %Y")
     got = page.locator("input.for-datePicker").nth(which).input_value()
