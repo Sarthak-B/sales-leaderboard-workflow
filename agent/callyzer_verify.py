@@ -7,7 +7,8 @@ Started from the HR desk ("Check in Callyzer") through GitHub Actions. For each 
   3. From / To date = that day, 12:00 AM – 11:59 PM
   4. Call Method = Phone Call → Apply → read the Employee Summary table
   5. Call Method = WhatsApp Call → Apply → read it again
-  6. Add up every number a person uses (e.g. both of Shivam's numbers)
+  6. Focus hours: time 9:45 AM – 2:00 PM, all calls → Apply → Working Hours (target 2h 30m)
+  7. Add up every number a person uses (e.g. both of Shivam's numbers)
 
 …and saves per person per day: calls, connected calls, talk time (Conn. Calls Duration),
 working hours, idle hours, WhatsApp calls / talk time → "Callyzer" tab of the HR sheet.
@@ -71,7 +72,10 @@ def num(v) -> int:
         return 0
 
 
-def summarise(date: str, phone: list[dict], wa: list[dict], aliases: dict) -> tuple[list[dict], list[dict]]:
+FOCUS_FROM, FOCUS_TO, FOCUS_TARGET = (9, 45), (14, 0), 150 * 60   # 9:45 AM – 2:00 PM, needs 2h 30m
+
+
+def summarise(date: str, phone: list[dict], wa: list[dict], aliases: dict, focus: list[dict] | None = None) -> tuple[list[dict], list[dict]]:
     people: dict[str, dict] = {}
 
     def slot(row):
@@ -80,7 +84,7 @@ def summarise(date: str, phone: list[dict], wa: list[dict], aliases: dict) -> tu
         if not k:
             return None
         p = people.setdefault(k, {"date": date, "name": k, "numbers": [], "calls": 0, "connected": 0, "talkSec": 0,
-                                  "workSec": 0, "idleSec": 0, "waCalls": 0, "waTalkSec": 0})
+                                  "workSec": 0, "idleSec": 0, "waCalls": 0, "waTalkSec": 0, "focusSec": 0})
         if number and number not in p["numbers"]:
             p["numbers"].append(number)
         return p
@@ -98,7 +102,13 @@ def summarise(date: str, phone: list[dict], wa: list[dict], aliases: dict) -> tu
         if p:
             p["waCalls"] += num(r.get("Connected Calls"))
             p["waTalkSec"] += secs(r.get("Conn. Calls Duration"))
-    rows = [p for p in people.values() if p["calls"] or p["waCalls"]]
+    for r in focus or []:
+        p = slot(r)
+        if p:
+            p["focusSec"] += secs(r.get("Working Hours"))
+    for p in people.values():
+        p["focusMet"] = p["focusSec"] >= FOCUS_TARGET
+    rows = [p for p in people.values() if p["calls"] or p["waCalls"] or p["focusSec"]]
     return rows, [{"name": p["name"], "numbers": p["numbers"]} for p in people.values()]
 
 
@@ -298,6 +308,31 @@ def pick_date(page, which: int, d: dt.date) -> None:
         raise RuntimeError(f"Date picker shows {got}, expected {want}")
 
 
+def set_time(page, which: int, hour24: int, minute: int) -> None:
+    """Callyzer's From/To time box: type HH and MM, set AM/PM, press Set."""
+    h12, ampm = (hour24 % 12 or 12), ("AM" if hour24 < 12 else "PM")
+    want = f"{h12:02d}:{minute:02d} {ampm}"
+    box = page.locator("#fromTimeId" if which == 0 else "#toTimeId")
+    if box.input_value().strip() == want:
+        return
+    step(f"{'From' if which == 0 else 'To'} time {want}")
+    for _ in range(3):
+        click(page, box, "the time box")
+        pop = page.locator(".popover-body:visible").last
+        fields = pop.locator("input.bs-timepicker-field")
+        fields.nth(0).fill(str(h12))
+        fields.nth(1).fill(f"{minute:02d}")
+        page.wait_for_timeout(200)
+        mer = pop.locator("button").filter(has_text=re.compile(r"^\s*(AM|PM)\s*$")).first
+        if mer.count() and mer.inner_text().strip() != ampm:
+            mer.click()
+        pop.locator("button").filter(has_text=re.compile(r"^\s*Set\s*$")).first.click()
+        page.wait_for_timeout(400)
+        if box.input_value().strip() == want:
+            return
+    raise RuntimeError(f"Time box shows {box.input_value()}, expected {want}")
+
+
 def pick_method(page, method: str) -> None:
     step(f"Call Method = {method}")
     box = page.locator("div.form-group").filter(has=page.get_by_text(re.compile(r"Select\s+Call Method"))).first
@@ -307,7 +342,7 @@ def pick_method(page, method: str) -> None:
     for i in range(items.count()):
         it = items.nth(i)
         checked = it.locator("input[type=checkbox]").is_checked()
-        if (it.inner_text().strip() == method) != checked:
+        if (method != "all" and it.inner_text().strip() == method) != checked:
             it.click()
             page.wait_for_timeout(200)
     page.locator("body").click(position={"x": 5, "y": 5})
@@ -384,11 +419,17 @@ def main() -> int:
                 job("running", f"Reading {d:%d %b}", labels)
                 pick_date(page, 0, d)
                 pick_date(page, 1, d)
+                set_time(page, 0, 0, 0)
+                set_time(page, 1, 23, 59)
                 pick_method(page, "Phone Call")
                 phone = read_summary(page)
                 pick_method(page, "WhatsApp Call")
                 wa = read_summary(page)
-                rows, cts = summarise(d.strftime("%d/%m/%Y"), phone, wa, aliases)
+                set_time(page, 0, *FOCUS_FROM)          # focus hours: 9:45 AM – 2:00 PM, all calls
+                set_time(page, 1, *FOCUS_TO)
+                pick_method(page, "all")
+                focus = read_summary(page)
+                rows, cts = summarise(d.strftime("%d/%m/%Y"), phone, wa, aliases, focus)
                 for c in cts:
                     contacts.setdefault(c["name"], set()).update(c["numbers"])
                 res = desk({"action": "callyzer", "rows": rows, "contacts": []})

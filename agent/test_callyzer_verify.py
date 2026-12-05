@@ -31,6 +31,13 @@ class T(unittest.TestCase):
         self.assertEqual((s["waCalls"], s["waTalkSec"]), (2, 900))
         self.assertEqual(len(contacts), 2)
 
+    def test_focus_hours(self):
+        focus = [{"Employee": "A (+91-1)", "Working Hours": "2h 30m 0s"},
+                 {"Employee": "B (+91-2)", "Working Hours": "1h 30m 0s"}, {"Employee": "B (+91-3)", "Working Hours": "0h 59m 59s"}]
+        rows, _ = cv.summarise("03/12/2026", [], [], {}, focus)
+        got = {r["name"]: (r["focusSec"], r["focusMet"]) for r in rows}
+        self.assertEqual(got, {"A": (9000, True), "B": (8999, False)})   # 2h 30m is the bar; two numbers add up
+
     def test_aliases(self):
         self.assertEqual(cv.person_key("Sourav Kumar", {"sourav kumar": "Sourav K"}), "Sourav K")
 

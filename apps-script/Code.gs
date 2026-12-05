@@ -505,8 +505,21 @@ const minOf = s => { const t = String(s || ''); const a = t.match(/^(\d+)h\s*(\d
 const fmtHM = sec => { const m = Math.round((Number(sec) || 0) / 60); return Math.floor(m / 60) + 'h ' + ('0' + (m % 60)).slice(-2) + 'm'; };
 
 /* ---- Callyzer tab: one row per person per day (all their numbers added together) ---- */
-const CZ_COLS = ['Key', 'Date', 'Name', 'Numbers', 'Calls', 'Connected calls', 'Talk time', 'Working hours', 'Idle', 'WhatsApp calls', 'WhatsApp talk', 'Updated at'];
-function callyzerSheet() { return tabOf('Callyzer', CZ_COLS, '#F5A623'); }
+const CZ_COLS = ['Key', 'Date', 'Name', 'Numbers', 'Calls', 'Connected calls', 'Talk time', 'Working hours', 'Idle', 'WhatsApp calls', 'WhatsApp talk', 'Updated at',
+  'Focus hours (9:45 AM-2 PM)', 'Focus 2h 30m'];
+function callyzerSheet() {
+  const sh = tabOf('Callyzer', CZ_COLS, '#F5A623');
+  if (sh.getLastColumn() < CZ_COLS.length) {   // older tab: add the focus-hours columns
+    sh.getRange(1, 1, 1, CZ_COLS.length).setValues([CZ_COLS]).setFontWeight('bold').setBackground('#0B1410').setFontColor('#FFFFFF');
+    sh.getRange(1, 1, sh.getMaxRows(), CZ_COLS.length).setNumberFormat('@');
+  }
+  const rules = sh.getConditionalFormatRules().filter(r => !r.getRanges().some(g => g.getColumn() === CZ_COLS.length));
+  const col = sh.getRange(2, CZ_COLS.length, sh.getMaxRows() - 1, 1);
+  rules.push(SpreadsheetApp.newConditionalFormatRule().whenTextStartsWith('Short').setBackground('#FDECEC').setFontColor('#C2343A').setRanges([col]).build());
+  rules.push(SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo('Met').setBackground('#E8F8EC').setFontColor('#0E7A25').setRanges([col]).build());
+  sh.setConditionalFormatRules(rules);
+  return sh;
+}
 function saveCallyzer(rows, contacts) {
   const sh = callyzerSheet(), last = sh.getLastRow();
   const vals = last > 1 ? sh.getRange(2, 1, last - 1, CZ_COLS.length).getValues() : [];
@@ -515,7 +528,9 @@ function saveCallyzer(rows, contacts) {
   rows.forEach(function (r) {
     const key = String(r.name || '').toLowerCase() + '|' + r.date;
     const row = [key, r.date, r.name, (r.numbers || []).join(', '), String(r.calls || 0), String(r.connected || 0),
-      fmtHM(r.talkSec), fmtHM(r.workSec), fmtHM(r.idleSec), String(r.waCalls || 0), fmtHM(r.waTalkSec), at];
+      fmtHM(r.talkSec), fmtHM(r.workSec), fmtHM(r.idleSec), String(r.waCalls || 0), fmtHM(r.waTalkSec), at,
+      r.focusSec == null ? '' : fmtHM(r.focusSec),
+      r.focusSec == null ? '' : (r.focusSec >= 9000 ? 'Met' : 'Short by ' + fmtHM(9000 - r.focusSec).replace(/^0h /, ''))];
     if (key in idx) vals[idx[key]] = row; else { idx[key] = vals.length; vals.push(row); }
   });
   if (vals.length) sh.getRange(2, 1, vals.length, CZ_COLS.length).setValues(vals);
@@ -530,7 +545,8 @@ function readCallyzer() {
   if (!sh || sh.getLastRow() < 2) return o;
   sh.getRange(2, 1, sh.getLastRow() - 1, CZ_COLS.length).getDisplayValues().forEach(function (r) {
     if (!r[0]) return;
-    o[r[0]] = { numbers: r[3], calls: +r[4] || 0, connected: +r[5] || 0, talk: minOf(r[6]), work: minOf(r[7]), idle: minOf(r[8]), waCalls: +r[9] || 0, waTalk: minOf(r[10]), at: r[11] };
+    o[r[0]] = { numbers: r[3], calls: +r[4] || 0, connected: +r[5] || 0, talk: minOf(r[6]), work: minOf(r[7]), idle: minOf(r[8]), waCalls: +r[9] || 0, waTalk: minOf(r[10]), at: r[11],
+      focus: minOf(r[12]), focusMet: r[13] === 'Met' ? true : r[13] ? false : null };
   });
   return o;
 }

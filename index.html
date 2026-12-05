@@ -1247,6 +1247,10 @@ function verify(r){
   else{phres=r.phone?'pend':'ok';phsrc=`Not checked in Callyzer yet<small>${LIVE?`<button type="button" class="cz-go" data-cz="${esc(date)}">Check in Callyzer</button>`:'The Callyzer robot fills this in'}</small>`}
   if(cz&&LIVE)phsrc+=`<small><button type="button" class="cz-go" data-cz="${esc(date)}">Check again</button></small>`;
   C.push({f:'Phone',k:'phone',claim:fmtL(r.phone),src:phsrc,res:phres});
+  /* Focus hours: Callyzer working hours between 9:45 AM and 2:00 PM, must reach 2h 30m */
+  if(cz&&cz.focus!=null){const short=150-cz.focus;
+    C.push({f:'Focus hours',fk:'focus',claim:'9:45 AM – 2 PM',src:`Callyzer working hours in that window: <b>${fmtL(cz.focus)}</b>${short>0?` · <b>${fmtL(short)} short</b> of 2h 30m`:''}<small>${short>0?'Incomplete focus hours: gets a marking':'Focus hours complete (2h 30m or more)'}</small>`,res:short>0?'bad':'ok'})}
+  else C.push({f:'Focus hours',fk:'focus',claim:'9:45 AM – 2 PM',src:cz?'Not read yet<small>Press Check again to read focus hours</small>':'Not checked in Callyzer yet<small>Needs 2h 30m of Callyzer working hours between 9:45 AM and 2 PM</small>',res:'pend'});
   C.push({f:'Meeting',k:'meeting',claim:fmtL(r.meeting),src:'No meeting log in the sheets<small>HR confirms</small>',res:r.meeting?'pend':'ok'});
   const zr=key&&DATA.zoomReport&&DATA.zoomReport[`${key}|${date}`],pzZ=(DATA.personal||[]).filter(p=>p.key===key&&p.date===date),pzMin=pzZ.reduce((a,p)=>a+p.min,0);
   let zsrc,zres;
@@ -1347,8 +1351,10 @@ function msgChip(r){const m=r.msg;if(!m)return'';const t={queued:'WhatsApp queue
   return `<span class="msg-chip ${esc(m.status)}" title="${esc(m.error||'')}">${t}</span>`}
 function buildMsg(r,v){const first=String(r.name||'').split(' ')[0]||'there';
   const lines=v.C.filter(c=>c.res==='bad'||c.res==='warn').map(c=>{
+    if(c.fk==='focus'){const cz=(DATA.callyzer||{})[`${keyOf(r.name)}|${r.date}`];if(cz&&cz.focus!=null)return `• Focus hours: Callyzer shows ${fmtL(cz.focus)} of working time between 9:45 AM and 2 PM. It needs to be at least 2h 30m.`;return null}
     if(c.k==='phone'){const cz=(DATA.callyzer||{})[`${keyOf(r.name)}|${r.date}`];if(cz&&cz.talk!=null)return `• Phone: you reported ${fmtL(r.phone)}, but Callyzer shows ${fmtL(cz.talk)} of talk time.`}
     return `• ${c.f}: you reported ${c.claim}. ${plain(c.src)}.`.replace(/\.\.$/,'.')});
+  lines.splice(0,lines.length,...lines.filter(Boolean));
   return `Hi ${first}, HR has sent back your report for ${r.date||'the day'}.\n\n${lines.length?'Please check these and send it again:\n'+lines.join('\n'):'Please check your report and send it again.'}\n\nThanks,\nHR · FlexiFunnels`}
 let sbId=null;
 function openSendBack(id){const r=allReports().find(x=>x.id===id);if(!r)return;sbId=id;const v=verify(r);
