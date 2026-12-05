@@ -146,21 +146,24 @@ def signed_in(page) -> bool:
 
 
 def login(page) -> None:
-    page.goto(f"{APP}/login", wait_until="domcontentloaded")
-    page.wait_for_timeout(2500)
+    page.goto(f"{APP}/signin", wait_until="domcontentloaded")
+    page.wait_for_timeout(4000)
     if signed_in(page):
         return
-    email = page.locator('input[type="email"], input[formcontrolname*="mail" i], input[name*="mail" i], input[formcontrolname*="user" i]').first
-    pw = page.locator('input[type="password"]').first
+    email = page.locator('input[formcontrolname="loginId"], input[name="loginId"], input[type="email"]').first
+    pw = page.locator('input[formcontrolname="password"], input[type="password"]').first
     email.fill(os.environ["CALLYZER_EMAIL"])
     pw.fill(os.environ["CALLYZER_PASSWORD"])
-    page.locator('button[type="submit"], button:has-text("Login"), button:has-text("Log in"), button:has-text("Sign in")').first.click()
+    page.locator('button[type="submit"], button:has-text("Sign In")').first.click()
     for _ in range(40):
         page.wait_for_timeout(1000)
         if page.locator('iframe[src*="recaptcha"][title*="challenge" i]').count():
             raise RuntimeError("Callyzer asked for a CAPTCHA. Log in once by hand, then run again")
-        if "login" not in page.url.lower():
+        if not re.search(r"/(signin|login)", page.url.lower()):
             return
+        err = page.locator(".toast-message, .alert-danger, .invalid-feedback:visible, .error-message").first
+        if err.count() and err.inner_text().strip():
+            raise RuntimeError("Callyzer said: " + err.inner_text().strip()[:120])
     raise RuntimeError("Callyzer login did not go through (check CALLYZER_EMAIL / CALLYZER_PASSWORD)")
 
 
