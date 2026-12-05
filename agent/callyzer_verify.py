@@ -195,8 +195,8 @@ def dismiss_popups(page) -> None:
                     page.wait_for_timeout(500)
                 except Exception:
                     pass
-        x = page.locator(".modal.show button.close:visible, .modal.show [aria-label='Close']:visible, .modal.show .btn-close:visible, "
-                         ".introjs-skipbutton:visible, .shepherd-cancel-icon:visible, .driver-popover-close-btn:visible")
+        x = page.locator("#closeQrCodemodal:visible, .modal button.close[data-dismiss='modal']:visible, .modal [aria-label='Close']:visible, "
+                         ".modal .btn-close:visible, .introjs-skipbutton:visible, .shepherd-cancel-icon:visible, .driver-popover-close-btn:visible")
         if x.count():
             try:
                 x.first.click(timeout=2000)
@@ -206,7 +206,13 @@ def dismiss_popups(page) -> None:
                 pass
         page.keyboard.press("Escape")
         if not closed:
-            return
+            break
+    # Bootstrap modals that are faded out but still laid over the page (e.g. Callyzer's "connect device" box)
+    page.evaluate("""() => {
+      document.querySelectorAll('.modal').forEach(m => { const cs = getComputedStyle(m);
+        if (cs.display !== 'none' && (!m.classList.contains('show') || +cs.opacity < 0.05)) m.style.display = 'none'; });
+      if (!document.querySelector('.modal.show')) { document.querySelectorAll('.modal-backdrop').forEach(b => b.remove()); document.body.classList.remove('modal-open'); }
+    }""")
 
 
 def blocker(page, locator) -> str:
