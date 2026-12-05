@@ -1,0 +1,39 @@
+name: Callyzer → HR desk
+
+on:
+  schedule:
+    - cron: "15,45 3-16 * * 1-6"   # every 30 min, 8:45 am–10:15 pm IST, Mon–Sat
+    - cron: "40 18 * * *"          # 12:10 am IST: final numbers for the day before
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "How many days back to read (1 = today only)"
+        default: "2"
+
+concurrency:
+  group: callyzer-sync
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: agent/requirements.txt
+      - run: pip install -r agent/requirements.txt
+      - name: Read Callyzer and save it to the HR desk
+        env:
+          CALLYZER_API_TOKEN: ${{ secrets.CALLYZER_API_TOKEN }}
+          AGENT_TOKEN: ${{ secrets.AGENT_TOKEN }}
+          HR_ENDPOINT: ${{ vars.HR_ENDPOINT }}
+          NAME_ALIASES: ${{ secrets.NAME_ALIASES }}
+          CALLYZER_DAYS: ${{ github.event.inputs.days || '2' }}
+        run: python agent/callyzer_sync.py

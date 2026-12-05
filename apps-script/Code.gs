@@ -67,7 +67,9 @@ function doGet(e) {
     if (p.action === 'ping') return out({ ok: true });
     // Team names for the report form's name picker (names only, no hours) — open to the sales team.
     if (p.action === 'roster') return out({ ok: true, roster: (sheetData().roster || []).map(x => ({ name: x.name, designation: x.designation })) });
+    if (p.action === 'outbox') return out(agentOk(p.token) ? { ok: true, items: outboxQueued() } : { ok: false, error: 'token' });
     if (!pinOk(p.pin)) return out({ ok: false, error: 'pin' });
+    if (p.action === 'waState') return out({ ok: true, wa: waState() });
     if (p.action === 'auth') return out({ ok: true });
     if (p.action === 'list') return out({ ok: true, reports: listReports(), data: sheetData() });
     if (p.action === 'reports') return out({ ok: true, reports: listReports() });
@@ -94,11 +96,22 @@ function doPost(e) {
       try { return out(submit(r, shotIds)); } finally { lock.releaseLock(); }
     } catch (err) { return out({ ok: false, error: String(err) }); }
   }
+  // Robots (GitHub Actions) authenticate with the AGENT_TOKEN script property instead of the HR PIN.
+  if (/^(callyzer|outboxMark|waState)$/.test(b.action || '')) {
+    if (!agentOk(b.token)) return out({ ok: false, error: 'token' });
+    const lk = LockService.getScriptLock(); lk.waitLock(20000);
+    try {
+      if (b.action === 'callyzer') return out(saveCallyzer(b.rows || [], b.contacts || []));
+      if (b.action === 'outboxMark') return out(outboxMark(b.id, b.status, b.error));
+      if (b.action === 'waState') { setWaState(b); return out({ ok: true }); }
+    } catch (err) { return out({ ok: false, error: String(err) }); } finally { lk.releaseLock(); }
+  }
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
     if (!pinOk(b.pin)) return out({ ok: false, error: 'pin' });
     if (b.action === 'update') return out(update(b.id, b.patch || {}));
+    if (b.action === 'sendBack') return out(sendBack(b));
     if (b.action === 'addShots') return out(addShots(b.id, b.shots || []));
     if (b.action === 'delete') return out(deleteReport(b.id));
     if (b.action === 'reset') return out(b.confirm === 'RESET' ? resetReports() : { ok: false, error: 'confirm' });
@@ -359,11 +372,13 @@ function listReports() {
   const rows = sh.getRange(2, 1, sh.getLastRow() - 1, COLS.length).getDisplayValues();
   const since = Date.now() - CFG.LOOKBACK_DAYS * 864e5;
   const num = readMin;
+  const msgs = outboxByReport();
   return rows.filter(r => r[0]).map(r => ({
     id: r[0], submittedAt: r[1], source: r[2], name: r[3], designation: r[4], date: r[5],
     claimed: num(r[6]) || 0, phone: num(r[7]) || 0, meeting: num(r[8]) || 0, zoom: num(r[9]) || 0, personal: num(r[10]) || 0, whatsapp: num(r[11]) || 0,
     note: r[12], zoomLinks: r[13], shotIds: r[14] && r[14] !== 'N/A' ? r[14].split(',').filter(String) : [], waNA: r[14] === 'N/A', raw: r[15],
-    state: { status: r[16] || 'pending', waVerified: num(r[17]), acc: r[18] ? JSON.parse(r[18]) : undefined, accepted: num(r[19]), at: r[20] || null }
+    state: { status: r[16] || 'pending', waVerified: num(r[17]), acc: r[18] ? JSON.parse(r[18]) : undefined, accepted: num(r[19]), at: r[20] || null },
+    msg: msgs[r[0]] || null
   })).filter(r => !r.submittedAt || new Date(r.submittedAt).getTime() >= since);
 }
 
@@ -419,7 +434,8 @@ function sheetData(force) {
   });
 
   const data = { snapshot: Utilities.formatDate(new Date(), 'Asia/Kolkata', 'd MMM yyyy, h:mm a'), roster: roster, aliases: CFG.ALIASES,
-    discipline: discipline, zoomReport: zoomReport, zoomSince: Utilities.formatDate(since, 'Asia/Kolkata', 'dd/MM/yyyy'), personal: personal, seedReports: [] };
+    discipline: discipline, zoomReport: zoomReport, zoomSince: Utilities.formatDate(since, 'Asia/Kolkata', 'dd/MM/yyyy'), personal: personal, seedReports: [],
+    callyzer: readCallyzer(), contacts: readContacts() };
   try { cache.put('sheetData', JSON.stringify(data), 21600); } catch (e) { /* too big to cache — fine */ }
   return data;
 }
@@ -452,4 +468,143 @@ function setup() {
     PropertiesService.getScriptProperties().setProperty('HR_PIN', String(Math.floor(1000 + Math.random() * 9000)));
   }
   Logger.log('HR PIN: ' + PropertiesService.getScriptProperties().getProperty('HR_PIN'));
+}
+
+
+/* =====================================================================
+ * Robots: Callyzer sync + WhatsApp send-back
+ * ===================================================================== */
+function agentOk(t) {
+  const k = PropertiesService.getScriptProperties().getProperty('AGENT_TOKEN');
+  return !!k && !!t && String(t) === k;
+}
+/** Run once from the editor: creates the robot token (copy it into GitHub → Secrets → AGENT_TOKEN). */
+function makeAgentToken() {
+  const props = PropertiesService.getScriptProperties();
+  let t = props.getProperty('AGENT_TOKEN');
+  if (!t) { t = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, ''); props.setProperty('AGENT_TOKEN', t); }
+  Logger.log('AGENT_TOKEN: ' + t);
+}
+function tabOf(name, cols, color) {
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName(name);
+  if (!sh) {
+    sh = ss.insertSheet(name);
+    sh.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight('bold').setBackground('#0B1410').setFontColor('#FFFFFF');
+    sh.setFrozenRows(1); sh.setTabColor(color);
+    sh.getRange(1, 1, sh.getMaxRows(), cols.length).setNumberFormat('@');
+  }
+  return sh;
+}
+const minOf = s => { const t = String(s || ''); const a = t.match(/^(\d+)h\s*(\d+)m/); if (a) return (+a[1]) * 60 + (+a[2]); const b = t.match(/^(\d+):(\d{2})/); return b ? (+b[1]) * 60 + (+b[2]) : null; };
+const fmtHM = sec => { const m = Math.round((Number(sec) || 0) / 60); return Math.floor(m / 60) + 'h ' + ('0' + (m % 60)).slice(-2) + 'm'; };
+
+/* ---- Callyzer tab: one row per person per day (all their numbers added together) ---- */
+const CZ_COLS = ['Key', 'Date', 'Name', 'Numbers', 'Calls', 'Connected calls', 'Talk time', 'Working hours', 'Idle', 'WhatsApp calls', 'WhatsApp talk', 'Updated at'];
+function callyzerSheet() { return tabOf('Callyzer', CZ_COLS, '#F5A623'); }
+function saveCallyzer(rows, contacts) {
+  const sh = callyzerSheet(), last = sh.getLastRow();
+  const vals = last > 1 ? sh.getRange(2, 1, last - 1, CZ_COLS.length).getValues() : [];
+  const at = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'dd/MM/yyyy HH:mm');
+  const idx = {}; vals.forEach((r, i) => { idx[r[0]] = i; });
+  rows.forEach(function (r) {
+    const key = String(r.name || '').toLowerCase() + '|' + r.date;
+    const row = [key, r.date, r.name, (r.numbers || []).join(', '), String(r.calls || 0), String(r.connected || 0),
+      fmtHM(r.talkSec), fmtHM(r.workSec), fmtHM(r.idleSec), String(r.waCalls || 0), fmtHM(r.waTalkSec), at];
+    if (key in idx) vals[idx[key]] = row; else { idx[key] = vals.length; vals.push(row); }
+  });
+  if (vals.length) sh.getRange(2, 1, vals.length, CZ_COLS.length).setValues(vals);
+  saveContactsFromCallyzer(contacts);
+  // Keep the dashboard's cached copy fresh without re-reading every HR sheet
+  const cache = CacheService.getScriptCache(), hit = cache.get('sheetData');
+  if (hit) { try { const d = JSON.parse(hit); d.callyzer = readCallyzer(); d.contacts = readContacts(); cache.put('sheetData', JSON.stringify(d), 21600); } catch (e) { } }
+  return { ok: true, saved: rows.length };
+}
+function readCallyzer() {
+  const sh = SpreadsheetApp.getActive().getSheetByName('Callyzer'); const o = {};
+  if (!sh || sh.getLastRow() < 2) return o;
+  sh.getRange(2, 1, sh.getLastRow() - 1, CZ_COLS.length).getDisplayValues().forEach(function (r) {
+    if (!r[0]) return;
+    o[r[0]] = { numbers: r[3], calls: +r[4] || 0, connected: +r[5] || 0, talk: minOf(r[6]), work: minOf(r[7]), idle: minOf(r[8]), waCalls: +r[9] || 0, waTalk: minOf(r[10]), at: r[11] };
+  });
+  return o;
+}
+
+/* ---- Team contacts: the WhatsApp number each person gets send-back messages on ---- */
+const CT_COLS = ['Name', 'WhatsApp number', 'Other numbers (from Callyzer)'];
+function contactsSheet() { return tabOf('Team contacts', CT_COLS, '#25D366'); }
+function readContacts() {
+  const sh = SpreadsheetApp.getActive().getSheetByName('Team contacts'); const o = {};
+  if (!sh || sh.getLastRow() < 2) return o;
+  sh.getRange(2, 1, sh.getLastRow() - 1, 2).getDisplayValues().forEach(r => { if (r[0] && r[1]) o[r[0].trim().toLowerCase()] = r[1].trim(); });
+  return o;
+}
+function saveContactsFromCallyzer(list) {
+  if (!list || !list.length) return;
+  const sh = contactsSheet(), last = sh.getLastRow();
+  const vals = last > 1 ? sh.getRange(2, 1, last - 1, 3).getValues() : [];
+  const idx = {}; vals.forEach((r, i) => { idx[String(r[0]).trim().toLowerCase()] = i; });
+  list.forEach(function (c) {
+    const k = String(c.name || '').trim().toLowerCase(); if (!k) return;
+    const nums = (c.numbers || []).filter(String);
+    if (k in idx) { const r = vals[idx[k]]; if (!r[1] && nums[0]) r[1] = nums[0]; r[2] = nums.join(', '); }
+    else { idx[k] = vals.length; vals.push([c.name, nums[0] || '', nums.join(', ')]); }
+  });
+  if (vals.length) sh.getRange(2, 1, vals.length, 3).setValues(vals);
+}
+function setContact(name, number) {
+  if (!name || !number) return;
+  const sh = contactsSheet(), last = sh.getLastRow(), k = String(name).trim().toLowerCase();
+  const vals = last > 1 ? sh.getRange(2, 1, last - 1, 2).getValues() : [];
+  for (let i = 0; i < vals.length; i++) if (String(vals[i][0]).trim().toLowerCase() === k) { sh.getRange(i + 2, 2).setValue(number); return; }
+  sh.appendRow([name, number, '']);
+}
+
+/* ---- WhatsApp Outbox: send-back messages waiting for the robot ---- */
+const OB_COLS = ['ID', 'Created', 'Report ID', 'Name', 'To', 'Message', 'Status', 'Sent at', 'Error'];
+function outboxSheet() { return tabOf('WhatsApp Outbox', OB_COLS, '#128C7E'); }
+const digits = s => String(s || '').replace(/\D/g, '').replace(/^0+/, '');
+function normPhone(s) { let d = digits(s); if (d.length === 10) d = '91' + d; return d; }
+function sendBack(b) {
+  const to = normPhone(b.to), msg = String(b.message || '').trim();
+  if (!b.id) return { ok: false, error: 'report missing' };
+  if (to.length < 11 || to.length > 15) return { ok: false, error: 'phone' };
+  if (!msg) return { ok: false, error: 'message' };
+  update(b.id, { status: 'returned', at: new Date().toISOString() });
+  setContact(b.name, '+' + to);
+  const id = 'm' + Date.now();
+  outboxSheet().appendRow([id, new Date().toISOString(), b.id, b.name || '', to, msg, 'queued', '', '']);
+  return { ok: true, msgId: id };
+}
+function outboxRows() {
+  const sh = SpreadsheetApp.getActive().getSheetByName('WhatsApp Outbox');
+  if (!sh || sh.getLastRow() < 2) return { sh: sh, rows: [] };
+  return { sh: sh, rows: sh.getRange(2, 1, sh.getLastRow() - 1, OB_COLS.length).getDisplayValues() };
+}
+function outboxQueued() {
+  return outboxRows().rows.filter(r => r[0] && r[6] === 'queued').map(r => ({ id: r[0], reportId: r[2], name: r[3], to: r[4], message: r[5] }));
+}
+function outboxMark(id, status, error) {
+  const o = outboxRows();
+  for (let i = 0; i < o.rows.length; i++) if (o.rows[i][0] === id) {
+    o.sh.getRange(i + 2, 7, 1, 3).setValues([[status || 'sent', status === 'sent' ? new Date().toISOString() : '', error || '']]);
+    return { ok: true };
+  }
+  return { ok: false, error: 'not found' };
+}
+function outboxByReport() {
+  const m = {}; outboxRows().rows.forEach(r => { if (r[2]) m[r[2]] = { status: r[6], at: r[7] || r[1], error: r[8] }; }); return m;
+}
+
+/* ---- WhatsApp robot status (linked / needs QR scan) ---- */
+function setWaState(b) {
+  const o = { state: b.state || 'unknown', at: new Date().toISOString(), qr: b.qr || '', note: b.note || '' };
+  CacheService.getScriptCache().put('waState', JSON.stringify(o), 21600);
+}
+function waState() {
+  const hit = CacheService.getScriptCache().get('waState');
+  const o = hit ? JSON.parse(hit) : { state: 'unknown' };
+  o.queued = outboxQueued().length;
+  if (o.qr && Date.now() - new Date(o.at).getTime() > 5 * 60e3) o.qr = '';   // QR codes expire
+  return o;
 }
