@@ -274,7 +274,12 @@ def click(page, locator, what: str) -> None:
     raise RuntimeError(f"Could not click {what}; covered by {blocker(page, locator)}")
 
 
+def step(msg: str) -> None:
+    print("·", msg, flush=True)
+
+
 def pick_date(page, which: int, d: dt.date) -> None:
+    step(f"{'From' if which == 0 else 'To'} date")
     dismiss_popups(page)
     click(page, page.locator("input.for-datePicker").nth(which), "the date box")
     page.wait_for_timeout(500)
@@ -290,6 +295,7 @@ def pick_date(page, which: int, d: dt.date) -> None:
 
 
 def pick_method(page, method: str) -> None:
+    step(f"Call Method = {method}")
     box = page.locator("div.form-group").filter(has=page.get_by_text(re.compile(r"Select\s+Call Method"))).first
     click(page, box.locator(".dropdown-btn"), "Call Method")
     page.wait_for_timeout(300)
@@ -304,9 +310,20 @@ def pick_method(page, method: str) -> None:
 
 
 def read_summary(page) -> list[dict]:
+    step("Apply and read Employee Summary")
+    before = page.evaluate("() => (document.querySelector('.data-grid-table--body') || {}).innerText || ''")
     click(page, page.get_by_role("button", name="Apply").first, "Apply")
-    page.wait_for_load_state("networkidle")
-    page.wait_for_timeout(2500)
+    try:  # Callyzer keeps a live connection open, so never wait for 'network idle' alone
+        page.wait_for_load_state("networkidle", timeout=6000)
+    except Exception:
+        pass
+    for _ in range(20):  # wait until the table has (re)drawn and any loader is gone
+        page.wait_for_timeout(700)
+        busy = page.locator(".spinner-border:visible, .loader:visible, ngx-spinner .overlay:visible, [class*='loading']:visible").count()
+        now = page.evaluate("() => (document.querySelector('.data-grid-table--body') || {}).innerText || ''")
+        if not busy and now != before:
+            break
+    page.wait_for_timeout(800)
     rows: list[dict] = []
     for _ in range(20):  # pages
         t = page.evaluate(READ_TABLE)
