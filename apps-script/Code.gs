@@ -639,8 +639,15 @@ function triggerCallyzer(dates) {
   dates = (dates || []).filter(d => /^\d{2}\/\d{2}\/\d{4}$/.test(d)).filter((d, i, a) => a.indexOf(d) === i).slice(0, 7);
   if (!dates.length) return { ok: false, error: 'no dates' };
   const cache = CacheService.getScriptCache(), cur = JSON.parse(cache.get('czJob') || 'null');
-  if (cur && /queued|running/.test(cur.state) && Date.now() - new Date(cur.at).getTime() < 10 * 60e3 &&
-      dates.every(d => (cur.dates || []).indexOf(d) >= 0)) return { ok: true, job: cur, already: true };
+  const active = cur && /queued|running/.test(cur.state) && Date.now() - new Date(cur.at).getTime() < 10 * 60e3;
+  // Dates asked for but not read yet. Every new run carries all of them, so if GitHub drops an older
+  // waiting run (it keeps only the newest one waiting), no date is lost.
+  const want = JSON.parse(cache.get('czWant') || '[]').concat(dates).filter((d, i, a) => a.indexOf(d) === i).slice(-7);
+  cache.put('czWant', JSON.stringify(want), 21600);
+  if (active && dates.every(d => (cur.dates || []).indexOf(d) >= 0)) return { ok: true, job: cur, already: true };
+  if (active && cur.queuedNext && Date.now() - new Date(cur.queuedNext).getTime() < 10 * 60e3 &&
+      dates.every(d => (cur.next || []).indexOf(d) >= 0)) return { ok: true, job: cur, already: true };
+  dates = active ? want.filter(d => (cur.dates || []).indexOf(d) < 0) : want;   // the running job already covers its own dates
   const repo = props.getProperty('GH_REPO') || 'Sarthak-B/sales-leaderboard-workflow';
   const r = UrlFetchApp.fetch('https://api.github.com/repos/' + repo + '/actions/workflows/callyzer-verify.yml/dispatches', {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
@@ -648,12 +655,22 @@ function triggerCallyzer(dates) {
     payload: JSON.stringify({ ref: 'main', inputs: { dates: dates.join(',') } })
   });
   if (r.getResponseCode() !== 204) return { ok: false, error: 'GitHub said ' + r.getResponseCode() };
-  const job = { state: 'queued', dates: dates, at: new Date().toISOString(), note: 'Starting the Callyzer robot' };
+  let job;
+  if (active) { job = Object.assign({}, cur, { next: dates, queuedNext: new Date().toISOString() }); }   // runs after the current one
+  else job = { state: 'queued', dates: dates, at: new Date().toISOString(), note: 'Starting the Callyzer robot' };
   cache.put('czJob', JSON.stringify(job), 21600);
-  return { ok: true, job: job };
+  return { ok: true, job: job, queuedAfter: !!active };
 }
 function setCzJob(b) {
+  const cache = CacheService.getScriptCache(), prev = JSON.parse(cache.get('czJob') || 'null') || {};
   const job = { state: b.state || 'running', dates: b.dates || [], note: String(b.note || '').slice(0, 200), at: new Date().toISOString(), run: b.run || '' };
-  CacheService.getScriptCache().put('czJob', JSON.stringify(job), 21600);
+  // a run that is already waiting behind this one stays visible
+  if (prev.next && !prev.next.every(d => job.dates.indexOf(d) >= 0)) { job.next = prev.next; job.queuedNext = prev.queuedNext; }
+  if (job.state === 'done') {   // these dates are read: stop asking for them
+    const want = JSON.parse(cache.get('czWant') || '[]').filter(d => job.dates.indexOf(d) < 0);
+    cache.put('czWant', JSON.stringify(want), 21600);
+    if (job.next && job.next.every(d => job.dates.indexOf(d) >= 0)) { delete job.next; delete job.queuedNext; }
+  }
+  cache.put('czJob', JSON.stringify(job), 21600);
 }
 function czJob() { return JSON.parse(CacheService.getScriptCache().get('czJob') || 'null'); }

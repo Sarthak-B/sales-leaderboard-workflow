@@ -574,6 +574,8 @@ html.hr-locked #v-verify #verifyGate{padding-top:clamp(24px,8vh,90px)}
 .cz-go{margin-top:6px;border:1px solid var(--gline,rgba(48,203,75,.45));background:var(--gtint,rgba(48,203,75,.1));color:var(--acid);border-radius:999px;padding:6px 12px;font:700 12px var(--body);cursor:pointer;letter-spacing:0;text-transform:none}
 .cz-go:hover{background:var(--grad);color:#fff;border-color:transparent}
 .cz-go:disabled{opacity:.5;cursor:default}
+.cz-wait{display:inline-flex;align-items:center;gap:8px;margin-top:6px;font:600 12px var(--body);color:var(--ink-2);text-transform:none;letter-spacing:0}
+.cz-wait .sp3{width:13px;height:13px;border-radius:50%;border:2px solid var(--line-2);border-top-color:var(--acid);animation:hrdspin .8s linear infinite}
 .cz-bar{display:flex;align-items:center;gap:12px;margin:0 0 12px;padding:12px 16px;border-radius:16px;background:var(--bg-2);border:1px solid var(--line);font-size:13px;color:var(--ink-2)}
 .cz-bar[hidden]{display:none}
 .cz-bar b{color:var(--ink)}
@@ -1244,8 +1246,8 @@ function verify(r){
     phres=!r.phone&&!cz.talk?'ok':over<=TOL?'ok':over<=30?'warn':'bad';
     phsrc=`Callyzer talk time <b>${fmtL(cz.talk)}</b>${over>TOL?` · claimed <b>${fmtL(over)}</b> more`:''}<small>${cz.connected} of ${cz.calls} calls connected · Callyzer working hours ${fmtL(cz.work||0)} · idle ${fmtL(cz.idle||0)}${cz.at?' · synced '+esc(cz.at.split(' ')[1]||cz.at):''}</small>`}
   else if(czDay){phres=r.phone?'bad':'ok';phsrc=r.phone?'<b>No calls in Callyzer</b> for this person on this day':'None claimed, none in Callyzer'}
-  else{phres=r.phone?'pend':'ok';phsrc=`Not checked in Callyzer yet<small>${LIVE?`<button type="button" class="cz-go" data-cz="${esc(date)}">Check in Callyzer</button>`:'The Callyzer robot fills this in'}</small>`}
-  if(cz&&LIVE)phsrc+=`<small><button type="button" class="cz-go" data-cz="${esc(date)}">Check again</button></small>`;
+  else{phres=r.phone?'pend':'ok';phsrc=`Not checked in Callyzer yet<small>${LIVE?czBtn(date,'Check in Callyzer'):'The Callyzer robot fills this in'}</small>`}
+  if(cz&&LIVE)phsrc+=`<small>${czBtn(date,'Check again')}</small>`;
   C.push({f:'Phone',k:'phone',claim:fmtL(r.phone),src:phsrc,res:phres});
   /* Focus hours: Callyzer working hours between 9:45 AM and 2:00 PM, must reach 2h 30m */
   if(cz&&cz.focus!=null){const short=150-cz.focus;
@@ -1392,10 +1394,13 @@ $('#sbForm').addEventListener('submit',async e=>{e.preventDefault();const id=sbI
 
 /* ---------- Callyzer robot (Playwright in GitHub Actions) ---------- */
 let czT=null,czLast=null,czAuto=false;
+/* One Callyzer run reads the whole team for a date, so every card of that date shares one run. */
+function czBusy(date){const j=czLast;if(!j)return false;return(/queued|running/.test(j.state)&&(j.dates||[]).includes(date))||(j.next||[]).includes(date)}
+function czBtn(date,label){return czBusy(date)?`<span class="cz-wait"><span class="sp3"></span>Checking ${esc(date.slice(0,5))} in Callyzer… (all reports of this day)</span>`:`<button type="button" class="cz-go" data-cz="${esc(date)}">${label}</button>`}
 function pendingDatesMissing(){const CZ=DATA.callyzer||{};return[...new Set(allReports().filter(r=>statusOf(r)==='pending'&&r.date&&r.phone>0).map(r=>r.date))].filter(d=>!Object.keys(CZ).some(k=>k.endsWith('|'+d)))}
 function czRender(job){const el=$('#czBar');if(!LIVE){el.hidden=true;return}el.hidden=false;
   const miss=pendingDatesMissing(),ago=job&&job.at?Math.max(0,Math.round((Date.now()-new Date(job.at))/60e3)):null,ds=job&&job.dates?job.dates.map(d=>d.slice(0,5)).join(', '):'';
-  if(job&&/queued|running/.test(job.state)){el.className='cz-bar running';el.innerHTML=`<span class="sp3"></span><span class="grow"><b>Callyzer robot is checking ${esc(ds)}</b> · ${esc(job.note||'working')}${ago!=null?` · started ${ago<1?'just now':ago+' min ago'}`:''}<br><small>It signs in to Callyzer and reads Periodic Reports, the same steps HR follows. Usually takes 2–3 minutes.</small></span>`;return}
+  if(job&&/queued|running/.test(job.state)){el.className='cz-bar running';el.innerHTML=`<span class="sp3"></span><span class="grow"><b>Callyzer robot is checking ${esc(ds)}</b> · ${esc(job.note||'working')}${ago!=null?` · started ${ago<1?'just now':ago+' min ago'}`:''}<br><small>It signs in to Callyzer and reads Periodic Reports for the whole team, the same steps HR follows. About 1–2 minutes.${job.next&&job.next.length?` Next: ${esc(job.next.map(d=>d.slice(0,5)).join(', '))}.`:''}</small></span>`;return}
   if(job&&job.state==='failed'){el.className='cz-bar failed';el.innerHTML=`<span class="dot"></span><span class="grow"><b>Callyzer check failed</b> · ${esc(job.note||'')}</span><button type="button" class="cz-go" data-czall>Try again</button>`}
   else{el.className='cz-bar';el.innerHTML=`<span class="dot"></span><span class="grow">${job&&job.state==='done'?`<b>Callyzer checked ${esc(ds)}</b> · ${esc(job.note||'')}${ago!=null?` · ${ago<1?'just now':ago+' min ago'}`:''}`:'<b>Callyzer</b> · phone time is checked against Callyzer talk time'}${miss.length?`<br><small>${miss.length} day${miss.length>1?'s':''} with waiting reports not checked yet: ${miss.map(d=>d.slice(0,5)).join(', ')}</small>`:''}</span>${miss.length?`<button type="button" class="cz-go" data-czall>Check in Callyzer</button>`:''}`}
   const b=el.querySelector('[data-czall]');if(b)b.onclick=()=>runCallyzer(pendingDatesMissing().length?pendingDatesMissing():(job&&job.dates)||[])}
@@ -1403,10 +1408,11 @@ async function runCallyzer(dates){dates=(dates||[]).filter(Boolean);if(!dates.le
   $$('[data-cz],[data-czall]').forEach(b=>b.disabled=true);
   let j=null;try{j=await apiPost({action:'czCheck',pin:PIN,dates})}catch(e){}
   if(!j||!j.ok){toast(j&&j.error==='GH_TOKEN missing'?'Add the GitHub token (GH_TOKEN) to the Apps Script first':'Could not start the Callyzer robot'+(j&&j.error?': '+j.error:''));$$('[data-cz],[data-czall]').forEach(b=>b.disabled=false);return}
-  toast(j.already?'Already checking those days in Callyzer':'Callyzer robot started');czRender(j.job);czPoll(true)}
+  toast(j.already?'Already checking that day: every report of it updates together':j.queuedAfter?'Added. It runs right after the current Callyzer check':'Callyzer robot started: it reads everyone for that day');czLast=j.job;renderQueue();czRender(j.job);czPoll(true)}
 async function czPoll(fast){clearTimeout(czT);if(!LIVE||!PIN||!liveOk)return;let job=null;
   try{const j=await apiGet({action:'czJob',pin:PIN});if(j.ok)job=j.job}catch(e){}
-  const was=czLast&&czLast.state,now=job&&job.state;czLast=job;
+  const was=czLast&&czLast.state,now=job&&job.state,sig=j=>j?[j.state,(j.dates||[]).join(),(j.next||[]).join()].join('|'):'',changed=sig(czLast)!==sig(job);czLast=job;
+  if(changed&&!(was&&/queued|running/.test(was)&&now==='done'))renderQueue();
   if(was&&/queued|running/.test(was)&&now==='done'){const st=await loadLive();if(st==='ok'){renderQueue();toast('Callyzer numbers are in')}}
   czRender(job);
   if(!czAuto&&!(job&&/queued|running/.test(job.state))){czAuto=true;const miss=pendingDatesMissing();if(miss.length){runCallyzer(miss);return}}
