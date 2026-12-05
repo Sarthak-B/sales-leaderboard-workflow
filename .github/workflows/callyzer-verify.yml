@@ -52,7 +52,7 @@ jobs:
           CALLYZER_EMAIL: ${{ secrets.CALLYZER_EMAIL }}
           CALLYZER_PASSWORD: ${{ secrets.CALLYZER_PASSWORD }}
           AGENT_TOKEN: ${{ secrets.AGENT_TOKEN }}
-          HR_ENDPOINT: ${{ vars.HR_ENDPOINT }}
+          HR_ENDPOINT: ${{ vars.HR_ENDPOINT || secrets.HR_ENDPOINT || 'https://script.google.com/macros/s/AKfycbxZ8IskFcrCgarTiuGIg5NWQcaigBNYJKrennLs4k6XthSI9Rgv8UadhIbUAWn2nuZu/exec' }}
           NAME_ALIASES: ${{ secrets.NAME_ALIASES }}
           DATES: ${{ github.event.inputs.dates }}
         run: |

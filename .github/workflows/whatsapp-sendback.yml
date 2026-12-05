@@ -33,7 +33,7 @@ jobs:
         id: check
         env:
           AGENT_TOKEN: ${{ secrets.AGENT_TOKEN }}
-          HR_ENDPOINT: ${{ vars.HR_ENDPOINT }}
+          HR_ENDPOINT: ${{ vars.HR_ENDPOINT || secrets.HR_ENDPOINT || 'https://script.google.com/macros/s/AKfycbxZ8IskFcrCgarTiuGIg5NWQcaigBNYJKrennLs4k6XthSI9Rgv8UadhIbUAWn2nuZu/exec' }}
         run: |
           python - <<'PY'
           import os, requests
@@ -69,7 +69,7 @@ jobs:
         if: steps.check.outputs.n != '0' || github.event_name == 'workflow_dispatch'
         env:
           AGENT_TOKEN: ${{ secrets.AGENT_TOKEN }}
-          HR_ENDPOINT: ${{ vars.HR_ENDPOINT }}
+          HR_ENDPOINT: ${{ vars.HR_ENDPOINT || secrets.HR_ENDPOINT || 'https://script.google.com/macros/s/AKfycbxZ8IskFcrCgarTiuGIg5NWQcaigBNYJKrennLs4k6XthSI9Rgv8UadhIbUAWn2nuZu/exec' }}
           LINK_MINUTES: ${{ github.event.inputs.link_minutes || '0' }}
           LINK_ONLY: ${{ github.event_name == 'workflow_dispatch' && 'true' || 'false' }}
         run: python agent/whatsapp_sender.py
