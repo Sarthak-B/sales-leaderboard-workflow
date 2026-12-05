@@ -446,7 +446,13 @@ details.rawd summary::before{content:"▸ "} details.rawd[open] summary::before{
 .wa-up{display:flex;flex-direction:column;gap:8px}
 .wa-up .t{font:700 10.5px var(--body);letter-spacing:.16em;text-transform:uppercase;color:var(--ink-3)}
 .mini-shots{display:flex;gap:8px;flex-wrap:wrap}
-.mini-shots img{width:54px;height:96px;object-fit:cover;border-radius:8px;border:1px solid var(--line-2)}
+.mini-shots .ms{position:relative;display:block;animation:msIn .25s ease}
+.mini-shots img{width:54px;height:96px;object-fit:cover;border-radius:8px;border:1px solid var(--line-2);display:block}
+.shot-x{position:absolute;top:6px;right:6px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;border:1px solid rgba(255,255,255,.25);background:rgba(8,14,10,.78);color:#fff;font:600 18px/1 var(--body);cursor:pointer;z-index:2;backdrop-filter:blur(6px);transition:background .2s,transform .2s}
+.shot-x:hover,.shot-x:focus-visible{background:var(--coral,#ff6b5b);transform:scale(1.06);outline:0}
+.mini-shots .shot-x{top:4px;right:4px;width:24px;height:24px;font-size:15px}
+.shot.out,.mini-shots .ms.out{opacity:0;transform:scale(.92);transition:opacity .2s,transform .2s}
+@keyframes msIn{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}
 .drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border:1.5px dashed var(--line-2);border-radius:16px;padding:20px;text-align:center;color:var(--ink-3);font-size:13px;cursor:pointer;transition:border-color .3s,background .3s}
 .drop:hover,.drop.over{border-color:var(--acid);background:rgba(48,203,75,.05);color:var(--ink)}
 .formcol{display:flex;flex-direction:column;gap:16px}
@@ -1245,7 +1251,15 @@ async function submitReport(rep,shots){
   const own=store.get('hr3.reports',[]);own.push(rep);if(!store.set('hr3.reports',own))throw new Error('storage');store.set('hr3.shots.'+rep.id,shots);return{ok:true}
 }
 const shotCache={};
-function shotRefs(r){return LIVE?(r.shotIds||[]).map(id=>({key:id})):((r.shots||[]).concat(store.get('hr3.shots.'+r.id,[]))).map((u,i)=>({key:r.id+'#'+i,url:u}))}
+function shotRefs(r){return LIVE?(r.shotIds||[]).map(id=>({key:id})):((store.get('hr3.noseed.'+r.id,false)?[]:(r.shots||[])).concat(store.get('hr3.shots.'+r.id,[]))).map((u,i)=>({key:r.id+'#'+i,url:u}))}
+async function removeShot(id,key){
+  const r=allReports().find(x=>x.id===id);if(!r)return false;
+  if(LIVE){let j=null;try{j=await apiPost({action:'removeShot',pin:PIN,id,shotId:key})}catch(e){}
+    if(!j||!j.ok){toast('Could not remove the screenshot');return false}
+    const rr=REPORTS.find(x=>x.id===id);if(rr)rr.shotIds=j.shotIds;delete shotCache[key];delete ocrFound[key];goneShots.add(key);return true}
+  const refs=shotRefs(r),keep=refs.filter(f=>f.key!==key),moved={};
+  keep.forEach((f,j)=>{if(ocrFound[f.key])moved[id+'#'+j]=ocrFound[f.key]});
+  store.set('hr3.noseed.'+id,true);store.set('hr3.shots.'+id,keep.map(f=>f.url));ocrFound=moved;return true}
 async function shotUrl(ref){if(ref.url)return ref.url;if(shotCache[ref.key])return shotCache[ref.key];const j=await apiGet({action:'shot',pin:PIN,id:ref.key});if(j.ok){shotCache[ref.key]=j.data;return j.data}return null}
 async function addShots(id,urls){
   if(LIVE){const j=await apiPost({action:'addShots',pin:PIN,id,shots:urls});if(j.ok){const r=REPORTS.find(x=>x.id===id);r.shotIds=j.shotIds;j.shotIds.slice(-urls.length).forEach((k,i)=>shotCache[k]=urls[i])}else toast('Could not upload screenshots');return}
@@ -1601,11 +1615,13 @@ function prepShot(url){return new Promise(res=>{const im=new Image();im.onload=(
   cx.putImageData(d,0,0);res(cv.toDataURL('image/png'))}catch(e){res(url)}};im.onerror=()=>res(url);im.src=url})}
 let tessW=null;
 function tessWorker(){if(tessW)return tessW;tessW=(async()=>{await loadTess();const w=await window.Tesseract.createWorker('eng');try{await w.setParameters({tessedit_pageseg_mode:'6'})}catch(e){}return w})();tessW.catch(()=>{tessW=null});return tessW}
+const goneShots=new Set();
 async function ocrShot(key,url){
   if(ocrFound[key])return ocrFound[key];
   const w=await tessWorker();
   let list=durationsFrom((await w.recognize(await prepShot(url))).data.text);
   if(!list.length)list=durationsFrom((await w.recognize(url)).data.text);   // second try on the original
+  if(goneShots.has(key))return[];
   ocrFound[key]=list.map(d=>({...d,on:d.sure}));
   return ocrFound[key];
 }
@@ -1614,11 +1630,11 @@ function ocrSecs(){let t=0;Object.values(ocrFound).forEach(a=>a.forEach(d=>{if(d
 function ocrTotal(){return Math.round(ocrSecs()/60)}
 function renderOcrSum(){const any=Object.values(ocrFound).some(a=>a.length);$('#ocrSum').hidden=!any;const t=ocrTotal();$('#ocrTotal').textContent=fmtL(t);$('#ddRead').textContent=any?fmtL(t):'—';$('#ddRead').title=any?fmtMS(ocrSecs())+' exactly':'';
   $('#ocrNote').textContent=ddTouched?'You set the wheels yourself':'The wheels follow this';
-  if(any&&!ddTouched)ddPair.spin(t)}
+  if(!ddTouched&&(any||!Object.keys(ocrFound).length))ddPair.spin(any?t:0)}
 async function renderShots(r){
   const refs=shotRefs(r),box=$('#ddShots');
   if(!refs.length){box.innerHTML='<p class="note" style="grid-column:1/-1">No screenshots yet. Add the ones they sent you, or send the report back.</p>';renderOcrSum();return}
-  box.innerHTML=refs.map((f,i)=>`<div class="shot" data-k="${esc(f.key)}"><div class="im"><img alt="WhatsApp screenshot ${i+1}"></div><div class="ocr"><div class="scan">Reading call times…</div></div></div>`).join('');
+  box.innerHTML=refs.map((f,i)=>`<div class="shot" data-k="${esc(f.key)}"><div class="im"><img alt="WhatsApp screenshot ${i+1}"><button type="button" class="shot-x" data-sx="${esc(f.key)}" aria-label="Remove screenshot ${i+1}" title="Remove this screenshot">×</button></div><div class="ocr"><div class="scan">Reading call times…</div></div></div>`).join('');
   for(const f of refs){
     const el=box.querySelector(`[data-k="${CSS.escape(f.key)}"]`);
     const url=await shotUrl(f);if(!url){el.querySelector('.ocr').innerHTML='<span class="none">Could not load this screenshot</span>';continue}
@@ -1629,7 +1645,14 @@ async function renderShots(r){
     }).catch(()=>{el.querySelector('.ocr').innerHTML='<span class="none">Screenshot reader unavailable offline. Read it yourself.</span>'});
   }
 }
-$('#ddShots').addEventListener('click',e=>{const im=e.target.closest('.im');if(im)im.parentNode.classList.toggle('big')});
+$('#ddShots').addEventListener('click',async e=>{
+  const x=e.target.closest('[data-sx]');
+  if(x){e.stopPropagation();const key=x.dataset.sx,id=dialId,card=x.closest('.shot');
+    const ok=await askConfirm({title:'Remove this screenshot?',text:'It comes off this report'+(LIVE?" and the file goes to Drive's bin":'')+'. Any call times read from it stop counting.',go:'Remove screenshot'});
+    if(!ok)return;card.classList.add('out');x.disabled=true;
+    if(!(await removeShot(id,key))){card.classList.remove('out');x.disabled=false;return}
+    ddTouched=false;const r=allReports().find(y=>y.id===id);if(r)await renderShots(r);renderQueue();toast('Screenshot removed');return}
+  const im=e.target.closest('.im');if(im)im.parentNode.classList.toggle('big')});
 $('#ddShots').addEventListener('change',e=>{const c=e.target.closest('[data-o]');if(!c)return;ocrFound[c.dataset.o][+c.dataset.j].on=c.checked;ddTouched=false;renderOcrSum()});
 function openDial(id){
   const r=allReports().find(x=>x.id===id);if(!r)return;dialId=id;ocrFound={};
@@ -1648,7 +1671,8 @@ const dd=$('#ddDrop');$('#ddFiles').addEventListener('change',e=>ddAdd(e.target.
 dd.addEventListener('drop',e=>{e.preventDefault();ddAdd(e.dataTransfer.files)});
 
 /* dialogs: Back / Esc / backdrop close */
-function closeDlg(d,fromPop){if(!d.open)return;d.classList.remove('in');setTimeout(()=>d.close(),300);if(!fromPop){try{history.back()}catch(e){}}}
+let selfBack=0;
+function closeDlg(d,fromPop){if(!d.open)return;d.classList.remove('in');setTimeout(()=>d.close(),300);if(!fromPop){selfBack=Date.now();try{history.back()}catch(e){selfBack=0}}}
 $$('dialog').forEach(d=>{d.addEventListener('click',e=>{if(e.target.closest('[data-close]')||e.target===d)closeDlg(d)});d.addEventListener('cancel',e=>{e.preventDefault();closeDlg(d)})});
 
 /* paste */
@@ -1700,8 +1724,11 @@ function live(){const o=formVals();$('#liveTotal').innerHTML=hmHTML(o.claimed);
   $('#liveLegend').innerHTML=FIELDS.filter(([k])=>o[k]).map(([k,l,c])=>`<span><i style="background:${c}"></i>${l} ${fmtL(o[k])}</span>`).join('');
   $('#livePreview').textContent=waText(o)}
 $('#repForm').addEventListener('input',live);
-async function formAdd(files){for(const f of files){const u=await compress(f);if(u)formShots.push(u)}$('#formShots').innerHTML=formShots.map(u=>`<img src="${u}" alt="screenshot">`).join('')}
-$('#formFiles').addEventListener('change',e=>formAdd(e.target.files));
+function formThumbs(){$('#formShots').innerHTML=formShots.map((u,i)=>`<span class="ms"><img src="${u}" alt="Screenshot ${i+1}"><button type="button" class="shot-x" data-fx="${i}" aria-label="Remove screenshot ${i+1}" title="Remove">×</button></span>`).join('')}
+async function formAdd(files){for(const f of files){const u=await compress(f);if(u)formShots.push(u)}formThumbs()}
+$('#formFiles').addEventListener('change',async e=>{await formAdd(e.target.files);e.target.value=''});
+$('#formShots').addEventListener('click',e=>{const b=e.target.closest('[data-fx]');if(!b)return;e.preventDefault();const i=+b.dataset.fx,el=b.closest('.ms');el.classList.add('out');
+  setTimeout(()=>{formShots.splice(i,1);formThumbs();try{tick()}catch(x){}toast(formShots.length?'Screenshot removed':'Screenshot removed. Add one again, or tick N/A')},180)});
 const fd=$('#formDrop');['dragover','dragenter'].forEach(ev=>fd.addEventListener(ev,e=>{e.preventDefault();fd.classList.add('over')}));['dragleave','drop'].forEach(ev=>fd.addEventListener(ev,()=>fd.classList.remove('over')));
 fd.addEventListener('drop',e=>{e.preventDefault();formAdd(e.dataTransfer.files)});
 function syncNA(){const z=$('#zoomNA').checked,w=$('#waNA').checked,zl=$('#zoomLinks');zl.disabled=z;if(z)zl.value='';zl.placeholder=z?'Marked N/A: no recording for these calls':'https://us06web.zoom.us/rec/share/…';
@@ -1746,7 +1773,7 @@ function show(v,push){if(!ORDER.includes(v))v='verify';if(v===current)return;con
   if(push){try{history.pushState({v},'','#'+v)}catch(e){try{history.pushState({v},'')}catch(_){}}}
   if(v==='verify'&&LIVE&&!PIN&&booted)setTimeout(openPin,350)}
 document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;const v=a.getAttribute('href').slice(1);if(!ORDER.includes(v))return;e.preventDefault();show(v,true)});
-addEventListener('popstate',e=>{const open=$$('dialog').find(d=>d.open);if(open){closeDlg(open,true);return}show((e.state&&e.state.v)||location.hash.slice(1)||'verify',false)});
+addEventListener('popstate',e=>{if(selfBack&&Date.now()-selfBack<600){selfBack=0;return}selfBack=0;const open=$$('dialog').filter(d=>d.open&&d.classList.contains('in')).pop();if(open){closeDlg(open,true);return}show((e.state&&e.state.v)||location.hash.slice(1)||'verify',false)});
 $$('.split').forEach(h=>{const walk=n=>{[...n.childNodes].forEach(c=>{if(c.nodeType===3){const f=document.createDocumentFragment();c.textContent.split(/(\s+)/).forEach(t=>{if(!t)return;if(/^\s+$/.test(t)){f.append(t);return}const w=document.createElement('span');w.className='w';const s=document.createElement('span');s.textContent=t;w.append(s);f.append(w)});c.replaceWith(f)}else if(c.nodeType===1&&!c.classList.contains('w'))walk(c)})};walk(h);h.querySelectorAll('.w>span').forEach((s,i)=>s.style.transitionDelay=(.08+i*.07)+'s')});
 $$('.view').forEach(v=>v.querySelectorAll('[data-reveal]').forEach((el,i)=>el.style.transitionDelay=(.2+i*.08)+'s'));
 const hr=new Date().getHours();$('#greet').textContent=`${hr<12?'Good morning':hr<17?'Good afternoon':'Good evening'}, HR team · ${new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'})}`;

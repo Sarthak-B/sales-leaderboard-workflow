@@ -15,6 +15,7 @@
  *  - update   : (HR PIN) accept/reject lines, WhatsApp verified time,
  *               approve / send back.
  *  - addShots : (HR PIN) extra screenshots for a report.
+ *  - removeShot: (HR PIN) take one screenshot off a report (the file goes to Drive's bin).
  *  - shot     : (HR PIN) one screenshot as a data URL.
  *  - roster   : team names for the report form's name picker (no PIN, names only).
  *  - czCheck  : (HR PIN) start the Callyzer Playwright robot in GitHub Actions for some dates.
@@ -122,6 +123,7 @@ function doPost(e) {
     if (b.action === 'sendBack') return out(sendBack(b));
     if (b.action === 'czCheck') return out(triggerCallyzer(b.dates || []));
     if (b.action === 'addShots') return out(addShots(b.id, b.shots || []));
+    if (b.action === 'removeShot') return out(removeShot(b.id, b.shotId));
     if (b.action === 'delete') return out(deleteReport(b.id));
     if (b.action === 'lbDone') return out(leaderboardDone(b.id, b.undo));
     if (b.action === 'reset') return out(b.confirm === 'RESET' ? resetReports() : { ok: false, error: 'confirm' });
@@ -354,6 +356,18 @@ function addShots(id, shots) {
   const all = cur.concat(saveShots(id, shots));
   f.sh.getRange(f.row, col).setValue(all.join(','));
   return { ok: true, shotIds: all };
+}
+
+/** HR removes one screenshot from a report: it leaves the report and goes to Drive's bin. */
+function removeShot(id, shotId) {
+  const f = findRow(id); if (!f) return { ok: false, error: 'not found' };
+  const col = COLS.indexOf('Screenshot IDs') + 1;
+  const cur = String(f.sh.getRange(f.row, col).getValue() || '').split(',').filter(x => x && x !== 'N/A');
+  if (cur.indexOf(String(shotId)) < 0) return { ok: false, error: 'not on this report' };
+  const rest = cur.filter(x => x !== String(shotId));
+  f.sh.getRange(f.row, col).setValue(rest.join(','));
+  trashShots([shotId]);
+  return { ok: true, shotIds: rest };
 }
 
 function saveShots(id, shots) {
