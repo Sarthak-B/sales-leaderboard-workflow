@@ -417,6 +417,10 @@ details.rawd summary::before{content:"▸ "} details.rawd[open] summary::before{
 .wheel::-webkit-scrollbar{display:none}
 .wpair:not(.big) .wheel{-webkit-mask-image:linear-gradient(to bottom,transparent 0,rgba(0,0,0,.85) 22%,#000 40%,#000 60%,rgba(0,0,0,.85) 78%,transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,rgba(0,0,0,.85) 22%,#000 40%,#000 60%,rgba(0,0,0,.85) 78%,transparent 100%)}
 .wheel.drag{cursor:grabbing;scroll-snap-type:none}
+.wheel.spin{scroll-snap-type:none}
+.ocr-sum small{color:var(--ink-3);font-size:12px}
+.ocr label b,.ocr-sum b{white-space:nowrap}
+@media (max-width:600px){.ocr-sum{flex-wrap:wrap;row-gap:4px}.ocr-sum .sp{display:none}.ocr-sum small{flex-basis:100%}}
 .wheel:focus-visible{border-radius:12px;box-shadow:inset 0 0 0 1px rgba(48,203,75,.5)}
 .wi{height:var(--ih);display:flex;align-items:center;justify-content:center;scroll-snap-align:center;font:500 22px var(--body);color:var(--ink-3);font-variant-numeric:tabular-nums;user-select:none;-webkit-user-select:none;transition:color .15s;will-change:transform,opacity}
 .wi.on{color:var(--ink);font-weight:600}
@@ -997,7 +1001,7 @@ dialog.dial-d::backdrop,dialog.paste-d::backdrop{background:var(--backdrop);back
       <h3 id="ddWho"></h3>
       <p id="ddMeta"></p>
       <div class="shots" id="ddShots"></div>
-      <div class="ocr-sum" id="ocrSum" hidden><span>Ticked durations add up to</span><b id="ocrTotal">0m</b><span class="sp"></span><button class="btn sm primary" id="ocrApply">Set wheels to this</button></div>
+      <div class="ocr-sum" id="ocrSum" hidden><span>Ticked durations add up to</span><b id="ocrTotal">0m</b><span class="sp"></span><small id="ocrNote">The wheels follow this</small></div>
       <label class="drop" id="ddDrop" style="margin-top:16px"><input type="file" accept="image/*" multiple hidden id="ddFiles"><span style="font-size:22px">🖼️</span><span>Add screenshots they sent you</span></label>
     </div>
     <div class="dd-dial">
@@ -1144,9 +1148,19 @@ function Wheel(host,{count,loop,item,rows,fmt,onChange}){
   let pending=null;
   function apply(v){silent=true;host.scrollTop=(mid+v)*item;paint();requestAnimationFrame(()=>requestAnimationFrame(()=>{silent=false}))}
   function set(v){v=Math.max(0,Math.min(count-1,v));val=v;if(!host.clientHeight){pending=v;return}pending=null;apply(v)}
+  /* Roll to a value like a slot wheel: eases out, ticks as each number passes, takes the short way round. */
+  let anim=0;
+  function spin(v){v=Math.max(0,Math.min(count-1,v));if(!host.clientHeight){set(v);return}
+    cancelAnimationFrame(anim);const from=host.scrollTop,cur=idx(),now=((cur%count)+count)%count;
+    let d=v-now;if(loop){d=((d%count)+count)%count;if(d>count/2)d-=count}
+    if(!d){host.scrollTo({top:cur*item});return}
+    const dist=d*item+(cur*item-from),dur=Math.min(1400,520+Math.abs(d)*45),t0=performance.now();host.classList.add('spin');
+    const step=t=>{const p=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-p,4);host.scrollTop=from+dist*e;
+      if(p<1)anim=requestAnimationFrame(step);else{anim=0;host.classList.remove('spin');recentre()}};
+    anim=requestAnimationFrame(step)}
   new ResizeObserver(()=>{if(host.clientHeight&&pending!=null){const v=pending;pending=null;apply(v)}}).observe(host);
   set(0);
-  return{get:()=>val,set};
+  return{get:()=>val,set,spin};
 }
 function DialPair(host,{max=16*60,value=0,onChange,item=44,rows=3,big=false}){
   const H=Math.floor(max/60);
@@ -1155,7 +1169,8 @@ function DialPair(host,{max=16*60,value=0,onChange,item=44,rows=3,big=false}){
   let h=0,m=0;const emit=()=>onChange&&onChange(h*60+m);
   const wh=Wheel(host.querySelector('.wh'),{count:H+1,loop:false,item,rows,fmt:v=>String(v).padStart(2,'0'),onChange:v=>{h=v;emit()}});
   const wm=Wheel(host.querySelector('.wm'),{count:60,loop:true,item,rows,fmt:v=>String(v).padStart(2,'0'),onChange:v=>{m=v;emit()}});
-  const api={get:()=>Math.min(max,h*60+m),set:v=>{v=Math.max(0,Math.min(max,Math.round(v)));h=Math.floor(v/60);m=v%60;wh.set(h);wm.set(m);emit()}};
+  const api={get:()=>Math.min(max,h*60+m),set:v=>{v=Math.max(0,Math.min(max,Math.round(v)));h=Math.floor(v/60);m=v%60;wh.set(h);wm.set(m);emit()},
+    spin:v=>{v=Math.max(0,Math.min(max,Math.round(v)));if(v===h*60+m)return;wh.spin(Math.floor(v/60));wm.spin(v%60)}};
   if(value)api.set(value);
   return api;
 }
@@ -1550,7 +1565,7 @@ function bindVerify(){
 let dialId=null,ddPair=null,ocrFound={};
 let ddTouched=false;
 ddPair=DialPair($('#ddPair'),{max:12*60,item:58,rows:5,big:true,onChange:v=>{$('#ddVer').textContent=fmtL(v)}});
-$('#ddPair').addEventListener('pointerdown',()=>ddTouched=true);$('#ddPair').addEventListener('wheel',()=>ddTouched=true,{passive:true});$('#ddPair').addEventListener('keydown',()=>ddTouched=true);
+{const own=()=>{ddTouched=true;const n=$('#ocrNote');if(n)n.textContent='You set the wheels yourself'};['pointerdown','keydown','touchstart'].forEach(ev=>$('#ddPair').addEventListener(ev,own,{passive:true}));$('#ddPair').addEventListener('wheel',own,{passive:true})}
 let tessP=null;
 function loadTess(){if(window.Tesseract)return Promise.resolve();if(tessP)return tessP;tessP=new Promise((res,rej)=>{const s=document.createElement('script');s.src=OCR_SRC;s.onload=res;s.onerror=()=>{tessP=null;rej(new Error('ocr'))};document.head.append(s)});return tessP}
 /* Screenshot reader. WhatsApp call logs are small grey text, so the image is enlarged and its contrast
@@ -1598,7 +1613,8 @@ const fmtMS=secs=>{secs=Math.round(secs);const h=Math.floor(secs/3600),m=Math.fl
 function ocrSecs(){let t=0;Object.values(ocrFound).forEach(a=>a.forEach(d=>{if(d.on)t+=d.secs}));return t}
 function ocrTotal(){return Math.round(ocrSecs()/60)}
 function renderOcrSum(){const any=Object.values(ocrFound).some(a=>a.length);$('#ocrSum').hidden=!any;const t=ocrTotal();$('#ocrTotal').textContent=fmtL(t);$('#ddRead').textContent=any?fmtL(t):'—';$('#ddRead').title=any?fmtMS(ocrSecs())+' exactly':'';
-  if(any&&!ddTouched&&t>0){ddPair.set(t);$('#ddVer').textContent=fmtL(t)}}
+  $('#ocrNote').textContent=ddTouched?'You set the wheels yourself':'The wheels follow this';
+  if(any&&!ddTouched)ddPair.spin(t)}
 async function renderShots(r){
   const refs=shotRefs(r),box=$('#ddShots');
   if(!refs.length){box.innerHTML='<p class="note" style="grid-column:1/-1">No screenshots yet. Add the ones they sent you, or send the report back.</p>';renderOcrSum();return}
@@ -1614,8 +1630,7 @@ async function renderShots(r){
   }
 }
 $('#ddShots').addEventListener('click',e=>{const im=e.target.closest('.im');if(im)im.parentNode.classList.toggle('big')});
-$('#ddShots').addEventListener('change',e=>{const c=e.target.closest('[data-o]');if(!c)return;ocrFound[c.dataset.o][+c.dataset.j].on=c.checked;renderOcrSum()});
-$('#ocrApply').addEventListener('click',()=>{ddPair.set(ocrTotal());tick()});
+$('#ddShots').addEventListener('change',e=>{const c=e.target.closest('[data-o]');if(!c)return;ocrFound[c.dataset.o][+c.dataset.j].on=c.checked;ddTouched=false;renderOcrSum()});
 function openDial(id){
   const r=allReports().find(x=>x.id===id);if(!r)return;dialId=id;ocrFound={};
   ddPair.set(r.state.waVerified??0);ddTouched=r.state.waVerified!=null;
