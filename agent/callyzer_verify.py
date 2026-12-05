@@ -240,7 +240,7 @@ HIDE_COVER = """(el) => {
   const r = el.getBoundingClientRect(), t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
   if (!t || t === el || el.contains(t)) return false;
   const m = t.closest('.modal, .modal-backdrop, [class*="overlay"]') || t;
-  m.style.display = 'none';
+  m.remove();   // only in the robot's own browser tab
   document.querySelectorAll('.modal-backdrop').forEach(b => b.remove()); document.body.classList.remove('modal-open');
   return true;
 }"""
@@ -353,7 +353,7 @@ def main() -> int:
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True, args=["--disable-blink-features=AutomationControlled"])
             ctx = browser.new_context(user_agent=UA, viewport={"width": 1470, "height": 900}, locale="en-IN",
-                                      timezone_id="Asia/Kolkata",
+                                      timezone_id="Asia/Kolkata", permissions=["notifications"],
                                       storage_state=state_file if os.path.exists(state_file) else None)
             page = ctx.new_page()
             open_reports(page)
