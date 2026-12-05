@@ -36,7 +36,7 @@ The leaderboard itself stays in the **Working Hours Discipline Leaderboard – S
 - HR types the value, then presses **Mark added**. If the cell already holds that value, it is ticked off on its own.
 
 **My reviews (sales team, read-only)**
-- In the PIN pop-up, a sales person picks **My reviews**, chooses their name and enters the team PIN.
+- In the PIN pop-up, a sales person picks **My reviews** and chooses their name. No PIN: only HR has a PIN.
 - They see only their own reports: every check, what HR counted, and HR's message if it was sent back. No buttons that change anything.
 - Only that person's reports and cross-check rows are sent to the browser.
 

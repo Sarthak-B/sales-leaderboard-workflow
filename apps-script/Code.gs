@@ -16,7 +16,7 @@
  *               approve / send back.
  *  - addShots : (HR PIN) extra screenshots for a report.
  *  - removeShot: (HR PIN) take one screenshot off a report (the file goes to Drive's bin).
- *  - myReports: (TEAM PIN + name) one sales person's own reports and only their cross-check data, read-only.
+ *  - myReports: (name, no PIN) one sales person's own reports and only their cross-check data, read-only.
  *  - waLink  : (HR PIN) start the WhatsApp robot for one sender number so HR can scan its QR code.
  *  - waLabel : (HR PIN) name a sender number (e.g. "HR desk phone").
  *  - shot     : (HR PIN) one screenshot as a data URL.
@@ -35,8 +35,8 @@
  * Speed: a time trigger (installed by setup) re-reads HR's sheets every
  * 10 minutes and keeps the result cached, so the dashboard never waits on it.
  *
- * PINs: Project Settings → Script properties → HR_PIN (HR) and TEAM_PIN (sales team, read-only).
- * setup() creates both if missing and prints them in the execution log.
+ * HR PIN: Project Settings → Script properties → HR_PIN. setup() creates it if missing and prints it.
+ * The sales team needs no PIN: they pick their name and see only their own reports, read-only.
  */
 
 const CFG = {
@@ -78,7 +78,7 @@ function doGet(e) {
     // Team names for the report form's name picker (names only, no hours) — open to the sales team.
     if (p.action === 'roster') return out({ ok: true, roster: (sheetData().roster || []).map(x => ({ name: x.name, designation: x.designation })) });
     if (p.action === 'outbox') return out(agentOk(p.token) ? { ok: true, items: outboxQueued(p.slot) } : { ok: false, error: 'token' });
-    if (p.action === 'myReports') return out(teamPinOk(p.tpin) ? myReports(p.name) : { ok: false, error: 'pin' });
+    if (p.action === 'myReports') return out(myReports(p.name));
     if (!pinOk(p.pin)) return out({ ok: false, error: 'pin' });
     if (p.action === 'waState') return out({ ok: true, wa: waState() });
     if (p.action === 'czJob') return out({ ok: true, job: czJob() });
@@ -140,10 +140,6 @@ function doPost(e) {
 }
 
 function out(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
-function teamPinOk(pin) {
-  const want = PropertiesService.getScriptProperties().getProperty('TEAM_PIN');
-  return !!want && String(pin || '') === String(want);
-}
 function pinOk(pin) {
   const want = PropertiesService.getScriptProperties().getProperty('HR_PIN');
   return !!want && String(pin || '') === String(want);
@@ -505,12 +501,7 @@ function setup() {
   if (!PropertiesService.getScriptProperties().getProperty('HR_PIN')) {
     PropertiesService.getScriptProperties().setProperty('HR_PIN', String(Math.floor(1000 + Math.random() * 9000)));
   }
-  if (!PropertiesService.getScriptProperties().getProperty('TEAM_PIN')) {
-    let t; do { t = String(Math.floor(1000 + Math.random() * 9000)); } while (t === PropertiesService.getScriptProperties().getProperty('HR_PIN'));
-    PropertiesService.getScriptProperties().setProperty('TEAM_PIN', t);
-  }
   Logger.log('HR PIN: ' + PropertiesService.getScriptProperties().getProperty('HR_PIN'));
-  Logger.log('Sales team PIN (read-only reviews): ' + PropertiesService.getScriptProperties().getProperty('TEAM_PIN'));
 }
 
 

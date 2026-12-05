@@ -368,14 +368,7 @@ label.fl{display:flex;flex-direction:column;gap:7px;font:700 10.5px var(--body);
 .res.ok{background:rgba(48,203,75,.14);color:var(--acid)} .res.bad{background:rgba(255,107,91,.14);color:var(--coral)}
 .res.warn{background:rgba(242,180,81,.14);color:var(--amber)} .res.pend{background:rgba(184,166,246,.15);color:var(--lilac)}
 .res.hracc{background:rgba(48,203,75,.10);color:var(--acid);box-shadow:inset 0 0 0 1px rgba(48,203,75,.35)} .res.notc{background:rgba(244,240,232,.07);color:var(--ink-3);box-shadow:inset 0 0 0 1px var(--line-2)}
-.dec{display:inline-flex;gap:6px;flex-wrap:wrap}
-.dec button{font:600 12px var(--body);padding:7px 11px;border-radius:999px;border:1px solid var(--line-2);background:var(--bg-2);color:var(--ink-2);cursor:pointer;white-space:nowrap;transition:background .2s,color .2s,border-color .2s}
-.dec button:hover:not(:disabled){border-color:var(--ink-3);color:var(--ink)}
-.dec button.on.y{background:var(--acid);border-color:var(--acid);color:#06120A} .dec button.on.n{background:rgba(255,107,91,.14);border-color:rgba(255,107,91,.5);color:var(--coral)}
-.dec button:disabled{cursor:not-allowed;opacity:.55} .dec button.on:disabled{opacity:1}
-.dec .amt{display:block;font-size:11px;color:var(--ink-3);margin-top:4px}
 tr.flash td{animation:flashRow 1.2s ease} @keyframes flashRow{0%,100%{background:transparent}30%{background:rgba(184,166,246,.16)}}
-.btn.need{opacity:.55}
 .cnt{font:600 12px var(--body);white-space:nowrap} .cnt.y{color:var(--acid)} .cnt.n{color:var(--ink-3)} .cnt.w{color:var(--lilac)}
 .hr-msg{flex-basis:100%;margin-top:10px;padding:12px 14px;border-radius:14px;background:var(--bg-2);border:1px solid var(--line-2);font-size:13px;color:var(--ink-2);white-space:pre-wrap}
 .hr-msg b{display:block;color:var(--ink);margin-bottom:4px;white-space:normal}
@@ -388,6 +381,7 @@ html.team-mode .hr-only{display:none!important}
 .pin-role button[aria-checked="true"]{background:var(--acid);color:#06120A}
 .pin-name{width:100%;max-width:300px;margin:0 0 4px;display:none}
 .pin-d.team .pin-name{display:block}
+.pin-d.team .pin-boxes{display:none}
 .pin-name select{width:100%}
 .pin-name.need select{border-color:var(--coral);animation:pinshake .42s}
 .wa-bot.wa-panel{display:block}.wa-bot.wa-panel[hidden]{display:none}
@@ -1273,10 +1267,10 @@ const PINKEY='hr3.pin',PIN_IDLE=30*60e3;
 const pinStore={get(){try{const o=JSON.parse(sessionStorage.getItem(PINKEY)||'null');if(o&&o.p&&Date.now()-o.t<PIN_IDLE)return o.p;sessionStorage.removeItem(PINKEY)}catch(e){}return ''},
   set(p){try{p?sessionStorage.setItem(PINKEY,JSON.stringify({p,t:Date.now()})):sessionStorage.removeItem(PINKEY)}catch(e){}}};
 try{localStorage.removeItem(PINKEY)}catch(e){}
-/* Sales team (read-only): the team PIN + their own name, same 30-minute rule. */
+/* Sales team (read-only): just their name, no PIN. Signs out after 30 minutes without activity. */
 const TEAMKEY='hr3.team';
-const teamStore={get(){try{const o=JSON.parse(sessionStorage.getItem(TEAMKEY)||'null');if(o&&o.p&&o.n&&Date.now()-o.t<PIN_IDLE)return{pin:o.p,name:o.n};sessionStorage.removeItem(TEAMKEY)}catch(e){}return null},
-  set(t){try{t?sessionStorage.setItem(TEAMKEY,JSON.stringify({p:t.pin,n:t.name,t:Date.now()})):sessionStorage.removeItem(TEAMKEY)}catch(e){}}};
+const teamStore={get(){try{const o=JSON.parse(sessionStorage.getItem(TEAMKEY)||'null');if(o&&o.n&&Date.now()-o.t<PIN_IDLE)return{name:o.n};sessionStorage.removeItem(TEAMKEY)}catch(e){}return null},
+  set(t){try{t?sessionStorage.setItem(TEAMKEY,JSON.stringify({n:t.name,t:Date.now()})):sessionStorage.removeItem(TEAMKEY)}catch(e){}}};
 let REPORTS=[],PIN=pinStore.get(),TEAM=PIN?null:teamStore.get(),liveOk=false,booted=false;
 function setLocked(on){document.documentElement.classList.toggle('hr-locked',!!on)}
 setLocked(LIVE);
@@ -1297,7 +1291,7 @@ async function loadLive(){
 }
 async function loadTeam(t){
   t=t||TEAM;if(!t)return'pin';
-  try{const j=await apiGet({action:'myReports',tpin:t.pin,name:t.name});
+  try{const j=await apiGet({action:'myReports',name:t.name});
     if(!j.ok)return j.error==='name'?'name':j.error==='pin'?'pin':'down';
     REPORTS=j.reports||[];DATA={...DATA,...(j.data||{})};liveOk=true;return'ok'}catch(e){liveOk=false;return'down'}}
 let teamOn=false;
@@ -1401,12 +1395,12 @@ function verify(r){
   return{who,C,sumParts};
 }
 /* What counts by default: proven lines yes, contradicted lines no, unproven lines only once HR decides. */
-const defaultAcc=c=>c.k==='whatsapp'?true:(c.res==='ok'||c.res==='warn');
+const defaultAcc=c=>c.k==='whatsapp'?true:c.k==='phone'?(c.res==='ok'||c.res==='warn'):(c.res==='ok'||c.res==='pend'||c.res==='warn');
 const decidable=(r,c)=>c.k&&c.k!=='whatsapp'&&c.res==='pend'&&(r[c.k]||0)>0;
-function lineRes(r,c){if(decidable(r,c)){const a=(r.state.acc||{})[c.k];if(a===true)return'hracc';if(a===false)return'notc'}return c.res}
-function needDecision(r,v){const acc=r.state.acc||{};return v.C.filter(c=>decidable(r,c)&&acc[c.k]===undefined)}
+function lineRes(r,c){if(decidable(r,c)){const a=(r.state.acc||{})[c.k];if(a===true)return'hracc';if(a===false)return'notc';if(statusOf(r)==='approved')return'hracc'}return c.res}
 function acceptedMins(r,v){const acc=r.state.acc||{};let t=0;v.C.filter(c=>c.k).forEach(c=>{if(!(acc[c.k]??defaultAcc(c)))return;t+=c.k==='whatsapp'?(r.state.waVerified??0):(r[c.k]||0)});return t}
 const RES={ok:['ok','✓ Verified'],bad:['bad','✕ Mismatch'],warn:['warn','! Check'],pend:['pend','HR to confirm'],hracc:['hracc','✓ HR accepted'],notc:['notc','Not counted']};
+/* Unproven lines: the switch is HR's call. Once HR flips it, the label says what they decided. */
 
 /* =========================================================
    Verify view
@@ -1420,7 +1414,7 @@ function renderGate(kind){if(LIVE&&kind!=='loading')setLocked(true);
   $('#vqCount').textContent='·';$('#vqCountM').style.display='none';
   $('#verifyBody').hidden=true;const G=$('#verifyGate');G.hidden=false;
   G.innerHTML=kind==='loading'?`<div class="v-loading" aria-live="polite"><div class="row"><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div></div><div class="skel big"></div><div class="skel big"></div><p>Loading reports from the sheet…</p></div>`:kind==='down'?`<div class="card gate"><div class="eyebrow" style="justify-content:center">Connection</div><h3>Can't reach the Reports sheet</h3><p>The Apps Script endpoint didn't answer. Check that it's deployed for "Anyone", then refresh.</p><div class="actions" style="justify-content:center;margin-top:18px"><button class="btn primary" onclick="location.reload()">Try again</button></div></div>`
-  :`<div class="card gate"><div class="eyebrow" style="justify-content:center">HR only</div><h3>The HR desk is locked</h3><p>Reports are stored in the Daily Reports sheet. HR enters the HR PIN to verify them. Sales team: see HR's review of your own reports with the team PIN.</p><div class="actions" style="justify-content:center;margin-top:18px;flex-wrap:wrap"><button class="btn primary" type="button" id="gateUnlock">Enter HR PIN <span class="arr">→</span></button><button class="btn ghost" type="button" id="gateTeam">Sales team: my reviews</button></div></div>`;
+  :`<div class="card gate"><div class="eyebrow" style="justify-content:center">HR only</div><h3>The HR desk is locked</h3><p>Reports are stored in the Daily Reports sheet. HR enters the HR PIN to verify them. Sales team: pick your name to see HR's review of your reports, no PIN needed.</p><div class="actions" style="justify-content:center;margin-top:18px;flex-wrap:wrap"><button class="btn primary" type="button" id="gateUnlock">Enter HR PIN <span class="arr">→</span></button><button class="btn ghost" type="button" id="gateTeam">Sales team: my reviews</button></div></div>`;
   const b=$('#gateUnlock');if(b)b.addEventListener('click',()=>openPin('hr'));const bt=$('#gateTeam');if(bt)bt.addEventListener('click',()=>openPin('team'));
 }
 function showVerify(){$('#verifyGate').hidden=true;$('#verifyGate').innerHTML='';$('#verifyBody').hidden=false;renderQueue()}
@@ -1430,7 +1424,7 @@ const pinD=$('#pinD'),pinIns=[...document.querySelectorAll('#pinBoxes input')],p
 let pinAuto=false;
 function pinVal(){return pinIns.map(i=>i.value).join('')}
 let pinRoleV='hr';
-const PSUB=()=>pinRoleV==='team'?'Pick your name and enter the sales team PIN. You can only look, not change anything.':'Unlocks the verify desk on this device until the tab is closed.';
+const PSUB=()=>pinRoleV==='team'?'Pick your name to see how HR checked your reports. No PIN needed: you can look, not change anything.':'Unlocks the verify desk on this device until the tab is closed.';
 const PGO=()=>pinRoleV==='team'?'See my reviews':'Unlock';
 function fillWho(){const sel=$('#pinWho');let cur=sel.value;if(!cur){try{cur=localStorage.getItem('hr3.myname')||''}catch(e){}}
   sel.innerHTML='<option value="">Choose your name</option>'+teamNames().map(n=>`<option>${esc(n)}</option>`).join('');if(cur&&teamNames().includes(cur))sel.value=cur}
@@ -1441,10 +1435,10 @@ function setPinRole(r,keepMsg){pinRoleV=r;pinD.classList.toggle('team',r==='team
   if(!pinGo.classList.contains('busy'))pinGo.querySelector('.pg-t').textContent=PGO();
   $('#pinName').classList.remove('need');if(r==='team')fillWho()}
 function pinReset(){pinIns.forEach(i=>{i.value='';i.classList.remove('f')});pinD.classList.remove('bad','ok');pinGo.classList.remove('busy','done');pinGo.querySelector('.pg-t').textContent=PGO();$('#pinSub').classList.remove('err');$('#pinSub').textContent=PSUB()}
-function openPin(role){if(pinD.open)return;setPinRole(role==='team'?'team':'hr');pinReset();pinD.showModal();requestAnimationFrame(()=>pinD.classList.add('in'));try{history.pushState({v:current,dlg:1},'')}catch(e){}setTimeout(()=>(pinRoleV==='team'&&!$('#pinWho').value?$('#pinWho'):pinIns[0]).focus(),60)}
+function openPin(role){if(pinD.open)return;setPinRole(role==='team'?'team':'hr');pinReset();pinD.showModal();requestAnimationFrame(()=>pinD.classList.add('in'));try{history.pushState({v:current,dlg:1},'')}catch(e){}setTimeout(()=>(pinRoleV==='team'?$('#pinWho'):pinIns[0]).focus(),60)}
 $('#pinRole').addEventListener('click',e=>{const b=e.target.closest('[data-role]');if(!b||b.dataset.role===pinRoleV)return;setPinRole(b.dataset.role);pinReset();try{tick()}catch(x){}
-  setTimeout(()=>(pinRoleV==='team'&&!$('#pinWho').value?$('#pinWho'):pinIns[0]).focus(),40)});
-$('#pinWho').addEventListener('change',()=>{$('#pinName').classList.remove('need');if(pinVal().length===pinIns.length)pinForm.requestSubmit();else{const nx=pinIns.findIndex(x=>!x.value);pinIns[nx<0?0:nx].focus()}});
+  setTimeout(()=>(pinRoleV==='team'?$('#pinWho'):pinIns[0]).focus(),40)});
+$('#pinWho').addEventListener('change',()=>{$('#pinName').classList.remove('need');$('#pinSub').classList.remove('err');$('#pinSub').textContent=PSUB();if($('#pinWho').value)pinForm.requestSubmit()});
 pinIns.forEach((inp,i)=>{
   inp.addEventListener('input',()=>{const d=inp.value.replace(/\D/g,'');
     if(d.length>1){d.split('').slice(0,pinIns.length-i).forEach((c,j)=>{pinIns[i+j].value=c;pinIns[i+j].classList.add('f')})}else inp.value=d;
@@ -1459,21 +1453,18 @@ const pinForm=$('#pinForm');
 function pinFail(msg){pinGo.classList.remove('busy');pinGo.querySelector('.pg-t').textContent=PGO();pinD.classList.remove('bad');void pinD.offsetWidth;pinD.classList.add('bad');try{navigator.vibrate&&navigator.vibrate([30,40,30])}catch(e){}
   $('#pinSub').classList.add('err');$('#pinSub').textContent=msg;pinIns.forEach(i=>{i.value='';i.classList.remove('f')});setTimeout(()=>pinIns[0].focus(),50)}
 function pinOkAnim(after){pinGo.classList.remove('busy');pinGo.classList.add('done');pinGo.querySelector('.pg-t').textContent=pinRoleV==='team'?'Welcome':'Unlocked';pinD.classList.add('ok');try{tick()}catch(e){}setTimeout(()=>{closeDlg(pinD);after()},650)}
-pinForm.addEventListener('submit',async e=>{e.preventDefault();const v=pinVal();if(v.length<pinIns.length||pinGo.classList.contains('busy'))return;
+pinForm.addEventListener('submit',async e=>{e.preventDefault();if(pinGo.classList.contains('busy'))return;
   if(pinRoleV==='team'){const name=$('#pinWho').value;
     if(!name){$('#pinName').classList.remove('need');void $('#pinName').offsetWidth;$('#pinName').classList.add('need');$('#pinSub').classList.add('err');$('#pinSub').textContent='Choose your name first.';$('#pinWho').focus();return}
     pinGo.classList.add('busy');pinGo.querySelector('.pg-t').textContent='Checking…';$('#pinSub').classList.remove('err');
-    const t={pin:v,name},st=await loadTeam(t);
+    const t={name},st=await loadTeam(t);
     if(st==='ok'){TEAM=t;teamStore.set(t);try{localStorage.setItem('hr3.myname',name)}catch(x){}pinOkAnim(()=>{enterTeam();toast(`Showing ${name.split(' ')[0]}'s reports`)});return}
-    return pinFail(st==='pin'?'Wrong team PIN. Ask HR for it.':st==='name'?"That name isn't on the team list. Ask HR.":"Couldn't reach the sheet. Check the connection.")}
+    pinGo.classList.remove('busy');pinGo.querySelector('.pg-t').textContent=PGO();$('#pinSub').classList.add('err');$('#pinSub').textContent=st==='name'?"That name isn't on the team list. Ask HR.":"Couldn't reach the sheet. Check the connection.";return}
+  const v=pinVal();if(v.length<pinIns.length)return;
   pinGo.classList.add('busy');pinGo.querySelector('.pg-t').textContent='Checking…';$('#pinSub').classList.remove('err');
   PIN=v;const st=await loadLive();   // one request: checks the PIN and brings the reports
   if(st==='ok'){pinStore.set(PIN);pinOkAnim(()=>{enableLock();showVerify();fillNames();toast('HR desk unlocked')});return}
   PIN='';
-  if(st==='pin'){   // maybe they typed the sales team PIN in HR mode
-    let j=null;try{j=await apiGet({action:'myReports',tpin:v,name:''})}catch(x){}
-    if(j&&j.error==='name'){setPinRole('team',true);pinGo.classList.remove('busy');pinGo.querySelector('.pg-t').textContent=PGO();
-      $('#pinSub').classList.remove('err');$('#pinSub').textContent="That's the sales team PIN. Choose your name to see your reviews.";$('#pinWho').focus();return}}
   pinFail(st==='pin'?'Wrong PIN. Try again.':"Couldn't reach the sheet. Check the connection.")});
 async function unlockDesk(){renderGate('loading');const st=await loadLive();
   if(st==='ok'){enableLock();showVerify();toast('HR desk unlocked')}else renderGate(st)}
@@ -1510,7 +1501,7 @@ function msgChip(r){const m=r.msg;if(!m)return'';const fs=m.from&&WA&&WA.slots?W
   const t=({queued:'WhatsApp queued',sent:'WhatsApp sent',failed:'WhatsApp failed'}[m.status]||('WhatsApp '+m.status))+(fs?' · '+waName(fs):'');
   return `<span class="msg-chip ${esc(m.status)}" title="${esc(m.error||'')}">${t}</span>`}
 function buildMsg(r,v){const first=String(r.name||'').split(' ')[0]||'there';
-  const lines=v.C.filter(c=>c.res==='bad'||c.res==='warn'||lineRes(r,c)==='notc'||(decidable(r,c)&&(r.state.acc||{})[c.k]===undefined)).map(c=>{
+  const lines=v.C.filter(c=>c.res==='bad'||c.res==='warn'||lineRes(r,c)==='notc').map(c=>{
     if(decidable(r,c))return `• ${c.f}: you reported ${c.claim}, but there's no record of it. Please send proof.`;
     if(c.fk==='focus'){const cz=czFor(keyOf(r.name),r.date);if(cz&&cz.focus!=null)return `• Focus hours: Callyzer shows ${fmtL(cz.focus)} of working time between 9:45 AM and 2 PM. It needs to be at least 2h 30m.`;return null}
     if(c.k==='phone'){const cz=czFor(keyOf(r.name),r.date);if(cz&&cz.talk!=null)return `• Phone: you reported ${fmtL(r.phone)}, but Callyzer shows ${fmtL(cz.talk)} of talk time.`}
@@ -1680,7 +1671,7 @@ function renderStats(){
 }
 const when2=t=>t?new Date(t).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'';
 function cardHTML(r){
-  const ro=!!TEAM,v=verify(r),st=statusOf(r),acc=r.state.acc||{},done=st!=='pending',accT=acceptedMins(r,v),bad=v.C.some(c=>c.res==='bad'),need=ro?[]:needDecision(r,v);
+  const ro=!!TEAM,v=verify(r),st=statusOf(r),acc=r.state.acc||{},done=st!=='pending',accT=acceptedMins(r,v),bad=v.C.some(c=>c.res==='bad');
   const when=when2(r.submittedAt);
   const cell=c=>{if(!c.k)return'';const val=c.k==='whatsapp'?r.whatsapp:(r[c.k]||0);
     if(ro){if(!val)return'<span class="cnt n">—</span>';
@@ -1690,7 +1681,6 @@ function cardHTML(r){
       return (acc[c.k]??defaultAcc(c))?`<span class="cnt y">Counted ${fmtL(val)}</span>`:'<span class="cnt n">Not counted</span>'}
     if(c.wa&&r.whatsapp)return`<button class="btn sm" data-dial="${esc(r.id)}" ${done?'disabled':''}>⏱ ${r.state.waVerified!=null?fmtL(r.state.waVerified):'Verify'}</button>`;
     if(!val)return'<span style="color:var(--ink-3);font-size:12px">nothing to add</span>';
-    if(decidable(r,c)){const a=acc[c.k];return`<div class="dec" role="group" aria-label="${esc(c.f)}: does it count?"><button type="button" class="y ${a===true?'on':''}" data-dec="1" data-k="${c.k}" data-id="${esc(r.id)}" aria-pressed="${a===true}" ${done?'disabled':''}>Count it</button><button type="button" class="n ${a===false?'on':''}" data-dec="0" data-k="${c.k}" data-id="${esc(r.id)}" aria-pressed="${a===false}" ${done?'disabled':''}>Don't count</button><span class="amt">${fmtL(val)}</span></div>`}
     return`<label class="acc"><input type="checkbox" data-acc="${c.k}" data-id="${esc(r.id)}" ${(acc[c.k]??defaultAcc(c))?'checked':''} ${done?'disabled':''}>${fmtL(val)}</label>`};
   const third=st==='approved'?['Approved',fmt(r.state.accepted)]:ro?(st==='returned'?['Status','Sent back']:['Status','Waiting']):['Accepting',fmt(accT)];
   let foot;
@@ -1701,16 +1691,15 @@ function cardHTML(r){
   }else if(done){
     foot=`<span class="res ${st==='approved'?'ok':'warn'}">${st==='approved'?'Approved '+fmt(r.state.accepted)+' hrs':'Sent back'}</span>${msgChip(r)}${lbChip(r)}<span class="hint">${when2(r.state.at)}</span><span class="sp"></span><button class="btn sm ghost del" data-del="${esc(r.id)}" title="Delete this report">Delete</button><button class="btn sm ghost" data-undo="${esc(r.id)}">Undo</button>`;
   }else{
-    const hint=need.length?`Decide ${need.length===1?'the line':'the '+need.length+' lines'} marked HR to confirm: <b>Count it</b> or <b>Don't count</b>. Or send it back to ask ${esc(String(r.name||'them').split(' ')[0])}.`
-      :(bad?"Some lines don't check out. Accept only what you can prove.":'Everything checks out.')+(r.whatsapp&&r.state.waVerified==null&&!r.waNA?" WhatsApp time isn't verified yet.":'');
-    foot=`<span class="hint">${hint}</span><span class="sp"></span><button class="btn sm ghost del" data-del="${esc(r.id)}" title="Delete this report">Delete</button><button class="btn sm ghost" data-return="${esc(r.id)}">Send back</button><button class="btn sm primary ${need.length?'need':''}" data-approve="${esc(r.id)}" ${need.length?'aria-disabled="true"':''}>Approve ${fmt(accT)} hrs <span class="arr">→</span></button>`;
+    const hint=(bad?"Some lines don't check out. Accept only what you can prove.":'Everything checks out.')+(r.whatsapp&&r.state.waVerified==null&&!r.waNA?" WhatsApp time isn't verified yet.":'');
+    foot=`<span class="hint">${hint}</span><span class="sp"></span><button class="btn sm ghost del" data-del="${esc(r.id)}" title="Delete this report">Delete</button><button class="btn sm ghost" data-return="${esc(r.id)}">Send back</button><button class="btn sm primary" data-approve="${esc(r.id)}">Approve ${fmt(accT)} hrs <span class="arr">→</span></button>`;
   }
   return `<article class="card rc ${done?'done':''}" data-id="${esc(r.id)}">
       <div class="rc-head">
         <div class="rc-who"><div class="av">${esc((v.who?.name||r.name||'?').slice(0,1).toUpperCase())}</div><div><h3>${esc(ro?r.date:(r.name||'Unknown'))}</h3><p>${ro?`${esc(r.name||'')} · via ${esc(r.source||'form')}${when?' · sent '+when:''}`:`${esc(r.designation||'')} · ${esc(r.date)} · via ${esc(r.source||'form')}${when?' · '+when:''}`}</p></div></div>
         <div class="rc-totals"><div class="tot ${r.claimed===v.sumParts?'':'bad'}"><span>Reported</span><b>${fmt(r.claimed)}</b></div><div class="tot"><span>Lines add up to</span><b>${fmt(v.sumParts)}</b></div><div class="tot ok"><span>${third[0]}</span><b>${third[1]}</b></div></div>
       </div>
-      <table class="fields"><tr><th>Line</th><th>Claimed</th><th>Checked against</th><th>Result</th><th>${ro?'Counted':'Counts?'}</th></tr>
+      <table class="fields"><tr><th>Line</th><th>Claimed</th><th>Checked against</th><th>Result</th><th>${ro?'Counted':'Accept'}</th></tr>
       ${v.C.map(c=>{const rk=lineRes(r,c);return`<tr data-line="${esc(c.k||c.fk||'')}"><td class="ln">${c.f}</td><td class="c">${esc(c.claim)}</td><td class="src">${c.src}</td><td><span class="res ${RES[rk][0]}">${RES[rk][1]}</span></td><td>${cell(c)}</td></tr>`}).join('')}
       </table>
       ${r.raw?`<details class="rawd"><summary>Original WhatsApp message</summary><div class="raw">${esc(r.raw)}</div></details>`:''}
@@ -1731,17 +1720,13 @@ function bindVerify(){
   $('#queue').addEventListener('click',async e=>{
     if(TEAM)return;
     const czb=e.target.closest('[data-cz]');if(czb){runCallyzer([czb.dataset.cz]);return}
-    const dec=e.target.closest('[data-dec]');if(dec){if(dec.disabled)return;const r=allReports().find(x=>x.id===dec.dataset.id);if(!r)return;
-      const yes=dec.dataset.dec==='1';await saveState(r.id,{acc:{...(r.state.acc||{}),[dec.dataset.k]:yes}});try{tick()}catch(x){}renderQueue();return}
     const t=e.target.closest('[data-dial],[data-approve],[data-return],[data-undo],[data-del]');if(!t)return;
     if(t.dataset.dial)return openDial(t.dataset.dial);
     if(t.dataset.del){const r=allReports().find(x=>x.id===t.dataset.del);if(!r)return;
       const ok=await askConfirm({title:'Delete this report?',text:`${esc(r.name||'—')} · ${esc(r.date||'')}. The row is removed from the Daily Reports sheet and its screenshots go to Drive's bin.`,go:'Delete report'});
       if(!ok)return;await deleteReport(r.id);renderQueue();if(LIVE)loadLb();toast('Report deleted');return}
     const id=t.dataset.approve||t.dataset.return||t.dataset.undo,r=allReports().find(x=>x.id===id);
-    if(t.dataset.approve){const need=needDecision(r,verify(r));
-      if(need.length){toast(need.length===1?`Decide the ${need[0].f.toLowerCase()} line first: Count it or Don't count`:`Decide the ${need.length} lines marked HR to confirm first`);
-        const row=t.closest('.rc').querySelector(`tr[data-line="${need[0].k}"]`);if(row){row.scrollIntoView({behavior:'smooth',block:'center'});row.classList.remove('flash');void row.offsetWidth;row.classList.add('flash')}return}
+    if(t.dataset.approve){
       if(r.whatsapp&&r.state.waVerified==null&&!r.waNA){toast('Verify the WhatsApp time first');openDial(id);return}
       const v=verify(r),a=acceptedMins(r,v);await saveState(id,{status:'approved',accepted:a,at:new Date().toISOString()});if(LIVE){const rr=REPORTS.find(x=>x.id===id);if(rr)rr.lb='to add';loadLb();toast(`Approved ${fmt(a)} hrs. Add it to the leaderboard from the list above.`)}else toast(`Approved: ${fmt(a)} hrs`)}
     if(t.dataset.return){openSendBack(id);return}
