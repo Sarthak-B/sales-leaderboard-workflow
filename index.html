@@ -1548,33 +1548,57 @@ function bindVerify(){
    WhatsApp verification dialog + OCR
    ========================================================= */
 let dialId=null,ddPair=null,ocrFound={};
-ddPair=DialPair($('#ddPair'),{max:12*60,item:58,rows:5,big:true,onChange:v=>$('#ddVer').textContent=fmtL(v)});
+let ddTouched=false;
+ddPair=DialPair($('#ddPair'),{max:12*60,item:58,rows:5,big:true,onChange:v=>{$('#ddVer').textContent=fmtL(v)}});
+$('#ddPair').addEventListener('pointerdown',()=>ddTouched=true);$('#ddPair').addEventListener('wheel',()=>ddTouched=true,{passive:true});$('#ddPair').addEventListener('keydown',()=>ddTouched=true);
 let tessP=null;
 function loadTess(){if(window.Tesseract)return Promise.resolve();if(tessP)return tessP;tessP=new Promise((res,rej)=>{const s=document.createElement('script');s.src=OCR_SRC;s.onload=res;s.onerror=()=>{tessP=null;rej(new Error('ocr'))};document.head.append(s)});return tessP}
+/* Screenshot reader. WhatsApp call logs are small grey text, so the image is enlarged and its contrast
+   stretched before reading, and the usual misreads are corrected ("Im 356" → "1m 35s"). */
+function fixOcr(t){return String(t||'')
+  .replace(/(^|[\s(:·•-])[Il|!\]](?=\s?(?:m|min|mins|minutes?|h|hr|hrs|hours?|s|sec|secs|seconds?)\b)/gim,'$11')
+  .replace(/(\d)[Oo](?=\d|\s?[mhs]\b)/g,'$10').replace(/(^|\s)[Oo](?=\d)/g,'$10')
+  .replace(/(\d{1,3}\s?m)\s+([0-5]\d)[s5S6$¢8§](?=\W|$)/gm,'$1 $2s')
+  .replace(/(\d{1,3}\s?m)\s+(\d)[$¢§S](?=\W|$)/gm,'$1 $2s')
+  .replace(/(\d{1,3}\s?m)\s+([0-5]?\d)(?=\s*$)/gm,'$1 $2s')}
 function durationsFrom(text){
-  const out=[],lines=text.split(/\n+/).map(l=>l.trim()).filter(Boolean);
+  const out=[],lines=fixOcr(text).split(/\n+/).map(l=>l.trim()).filter(Boolean);
   for(const l of lines){
     const low=l.toLowerCase();let m;
     const re=/(?:(\d{1,2})\s*(?:hours?|hrs?|h)\b\.?\s*)?(\d{1,3})\s*(?:minutes?|mins?|min|m)\b\.?(?:\s*(\d{1,2})\s*(?:seconds?|secs?|sec|s)\b)?/g;
-    let found=false;
-    while((m=re.exec(low))){const mins=(+(m[1]||0))*60+(+m[2])+((+(m[3]||0))>=30?1:0);if(mins>0&&mins<600){out.push({mins,line:l,sure:true});found=true}}
-    const hOnly=low.match(/\b(\d{1,2})\s*(?:hours?|hrs?)\b(?!\s*\d)/);if(!found&&hOnly){out.push({mins:+hOnly[1]*60,line:l,sure:true});found=true}
-    const sOnly=low.match(/\b(\d{1,2})\s*(?:seconds?|secs?)\b/);if(!found&&sOnly){out.push({mins:+sOnly[1]>=30?1:0,line:l,sure:true});found=true}
+    let found=false;const push=(secs,sure)=>{if(secs>0&&secs<36000){out.push({secs,mins:secs/60,line:l,sure});found=true}};
+    while((m=re.exec(low)))push((+(m[1]||0))*3600+(+m[2])*60+(+(m[3]||0)),true);
+    const hOnly=low.match(/\b(\d{1,2})\s*(?:hours?|hrs?)\b(?!\s*\d)/);if(!found&&hOnly)push(+hOnly[1]*3600,true);
+    const sOnly=low.match(/\b(\d{1,2})\s*(?:seconds?|secs?|sec|s)\b/);if(!found&&sOnly&&/(call|voice|video)/.test(low))push(+sOnly[1],true);
     if(!found&&!/\b(am|pm)\b/.test(low)&&/(call|voice|video|duration|outgoing|incoming)/.test(low)){
       const c=low.match(/\b(\d{1,2}):(\d{2})(?::(\d{2}))?\b/);
-      if(c){const mins=c[3]!==undefined?(+c[1])*60+(+c[2])+(+c[3]>=30?1:0):(+c[1])+(+c[2]>=30?1:0);if(mins>0)out.push({mins,line:l,sure:false})}}
+      if(c)push(c[3]!==undefined?(+c[1])*3600+(+c[2])*60+(+c[3]):(+c[1])*60+(+c[2]),false)}
   }
   return out;
 }
+function prepShot(url){return new Promise(res=>{const im=new Image();im.onload=()=>{try{
+  const sc=Math.max(1,Math.min(3,2000/Math.max(im.naturalWidth,1))),w=Math.round(im.naturalWidth*sc),h=Math.round(im.naturalHeight*sc);
+  const cv=document.createElement('canvas');cv.width=w;cv.height=h;const cx=cv.getContext('2d',{willReadFrequently:true});
+  cx.imageSmoothingQuality='high';cx.drawImage(im,0,0,w,h);const d=cx.getImageData(0,0,w,h),px=d.data,hist=new Array(256).fill(0);
+  for(let i=0;i<px.length;i+=4){const g=Math.round(px[i]*.299+px[i+1]*.587+px[i+2]*.114);px[i]=g;hist[g]++}
+  const n=px.length/4;let lo=0,hi=255,a=0;while(lo<255&&(a+=hist[lo])<n*.02)lo++;a=0;while(hi>0&&(a+=hist[hi])<n*.02)hi--;if(hi<=lo){lo=0;hi=255}
+  for(let i=0;i<px.length;i+=4){const v=Math.max(0,Math.min(255,(px[i]-lo)*255/(hi-lo)));px[i]=px[i+1]=px[i+2]=v}
+  cx.putImageData(d,0,0);res(cv.toDataURL('image/png'))}catch(e){res(url)}};im.onerror=()=>res(url);im.src=url})}
+let tessW=null;
+function tessWorker(){if(tessW)return tessW;tessW=(async()=>{await loadTess();const w=await window.Tesseract.createWorker('eng');try{await w.setParameters({tessedit_pageseg_mode:'6'})}catch(e){}return w})();tessW.catch(()=>{tessW=null});return tessW}
 async function ocrShot(key,url){
   if(ocrFound[key])return ocrFound[key];
-  await loadTess();
-  const {data}=await window.Tesseract.recognize(url,'eng');
-  ocrFound[key]=durationsFrom(data.text||'').map(d=>({...d,on:d.sure}));
+  const w=await tessWorker();
+  let list=durationsFrom((await w.recognize(await prepShot(url))).data.text);
+  if(!list.length)list=durationsFrom((await w.recognize(url)).data.text);   // second try on the original
+  ocrFound[key]=list.map(d=>({...d,on:d.sure}));
   return ocrFound[key];
 }
-function ocrTotal(){let t=0;Object.values(ocrFound).forEach(a=>a.forEach(d=>{if(d.on)t+=d.mins}));return t}
-function renderOcrSum(){const any=Object.values(ocrFound).some(a=>a.length);$('#ocrSum').hidden=!any;const t=ocrTotal();$('#ocrTotal').textContent=fmtL(t);$('#ddRead').textContent=any?fmtL(t):'—'}
+const fmtMS=secs=>{secs=Math.round(secs);const h=Math.floor(secs/3600),m=Math.floor(secs%3600/60),x=secs%60;return((h?h+'h ':'')+(h||m?m+'m ':'')+(x||!(h||m)?x+'s':'')).trim()};
+function ocrSecs(){let t=0;Object.values(ocrFound).forEach(a=>a.forEach(d=>{if(d.on)t+=d.secs}));return t}
+function ocrTotal(){return Math.round(ocrSecs()/60)}
+function renderOcrSum(){const any=Object.values(ocrFound).some(a=>a.length);$('#ocrSum').hidden=!any;const t=ocrTotal();$('#ocrTotal').textContent=fmtL(t);$('#ddRead').textContent=any?fmtL(t):'—';$('#ddRead').title=any?fmtMS(ocrSecs())+' exactly':'';
+  if(any&&!ddTouched&&t>0){ddPair.set(t);$('#ddVer').textContent=fmtL(t)}}
 async function renderShots(r){
   const refs=shotRefs(r),box=$('#ddShots');
   if(!refs.length){box.innerHTML='<p class="note" style="grid-column:1/-1">No screenshots yet. Add the ones they sent you, or send the report back.</p>';renderOcrSum();return}
@@ -1584,7 +1608,7 @@ async function renderShots(r){
     const url=await shotUrl(f);if(!url){el.querySelector('.ocr').innerHTML='<span class="none">Could not load this screenshot</span>';continue}
     el.querySelector('img').src=url;
     ocrShot(f.key,url).then(list=>{
-      el.querySelector('.ocr').innerHTML=list.length?list.map((d,j)=>`<label><input type="checkbox" data-o="${esc(f.key)}" data-j="${j}" ${d.on?'checked':''}><b>${fmtL(d.mins)}</b><small>${esc(d.line)}</small></label>`).join('')+(list.some(d=>!d.sure)?'<span class="none" style="font-size:11px">Unticked: could be a clock time, check it</span>':''):'<span class="none">No call durations found. Read it yourself.</span>';
+      el.querySelector('.ocr').innerHTML=list.length?list.map((d,j)=>`<label><input type="checkbox" data-o="${esc(f.key)}" data-j="${j}" ${d.on?'checked':''}><b>${fmtMS(d.secs)}</b><small>${esc(d.line)}</small></label>`).join('')+(list.some(d=>!d.sure)?'<span class="none" style="font-size:11px">Unticked: could be a clock time, check it</span>':''):'<span class="none">No call durations found. Read it yourself.</span>';
       renderOcrSum();
     }).catch(()=>{el.querySelector('.ocr').innerHTML='<span class="none">Screenshot reader unavailable offline. Read it yourself.</span>'});
   }
@@ -1594,8 +1618,8 @@ $('#ddShots').addEventListener('change',e=>{const c=e.target.closest('[data-o]')
 $('#ocrApply').addEventListener('click',()=>{ddPair.set(ocrTotal());tick()});
 function openDial(id){
   const r=allReports().find(x=>x.id===id);if(!r)return;dialId=id;ocrFound={};
-  ddPair.set(r.state.waVerified??0);
-  $('#ddWho').textContent=`${r.name}, ${r.date}`;$('#ddMeta').textContent=`Claimed ${fmtL(r.whatsapp)} of WhatsApp calls. Durations found in the screenshots are listed under each one; tick the ones that are real calls, then check the total on the wheels.`;
+  ddPair.set(r.state.waVerified??0);ddTouched=r.state.waVerified!=null;
+  $('#ddWho').textContent=`${r.name}, ${r.date}`;$('#ddMeta').textContent=`Claimed ${fmtL(r.whatsapp)} of WhatsApp calls. Call durations read from the screenshots are listed under each one and added up on the wheels. Untick anything that isn't a real call, then save.`;
   $('#ddClaim').textContent=fmtL(r.whatsapp);$('#ddRead').textContent='—';
   renderShots(r);
   const d=$('#dialD');d.showModal();try{history.pushState({v:current,dlg:1},'')}catch(e){}
