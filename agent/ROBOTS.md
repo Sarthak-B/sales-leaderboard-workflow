@@ -1,30 +1,34 @@
-# Callyzer + WhatsApp robots — setup
+# Robots — setup
 
-Both robots run in GitHub Actions and talk to the HR desk Apps Script.
+Two GitHub Actions robots work for the HR desk:
 
-## 1. Robot token (Apps Script → GitHub)
-1. Open the HR Reporting Desk Sheet → Extensions → Apps Script.
-2. Pick `makeAgentToken` in the function list → Run. Copy the value printed after `AGENT_TOKEN:` in the log.
-3. GitHub → repo → Settings → Secrets and variables → Actions → **New repository secret** → `AGENT_TOKEN` = that value.
+| Robot | Starts | Does |
+|---|---|---|
+| **Callyzer check (Playwright)** | when HR unlocks the desk or presses **Check in Callyzer** (and every night for the day before) | signs in to web.callyzer.co, opens Reports → Periodic Reports, sets the date, Call Method = Phone Call → Apply, reads the Employee Summary; again for WhatsApp Call; adds up every number a person uses; saves talk time, working hours, idle, calls to the **Callyzer** tab |
+| **WhatsApp send-back** | every 10 min (8:30 am–10:30 pm, Mon–Sat) when HR has sent something back | sends the personalised message from the HR WhatsApp via WhatsApp Web |
 
-## 2. Callyzer (Phone check)
-1. Callyzer → Connectors → API & Webhook → API Config → **Generate API Access Key** (admin login).
-2. Secret `CALLYZER_API_TOKEN` = the key.
-3. Variables tab → **New repository variable** → `HR_ENDPOINT` = the Apps Script `/exec` URL.
-4. Optional secret `NAME_ALIASES`, e.g. `{"sourav kumar": "Sourav"}` when Callyzer names differ from the HR sheets.
-5. Actions → "Callyzer → HR desk" → Run workflow. The **Callyzer** and **Team contacts** tabs appear in the HR sheet.
+## GitHub → Settings → Secrets and variables → Actions
 
-What it reads per person per day (all their numbers added, like ticking them all in Callyzer): calls, connected calls,
-**talk time** (what Phone claims are checked against), working hours and idle (shown for context), WhatsApp calls/talk.
+Secrets
+- `AGENT_TOKEN`: in the Apps Script run `makeAgentToken`, copy the value from the log
+- `CALLYZER_EMAIL` / `CALLYZER_PASSWORD`: the Callyzer web login HR uses
+- `ROBOT_KEY`: any long random password; it encrypts the saved Callyzer and WhatsApp logins
+- `NAME_ALIASES` (optional): `{"sourav kumar": "Sourav"}` when Callyzer names differ from the HR sheets
 
-## 3. WhatsApp send-back (HR number)
-1. Secret `WA_PROFILE_KEY` = any long random password (it encrypts the saved WhatsApp login). Keep it; changing it means scanning again.
-2. Actions → "WhatsApp send-back" → Run workflow (link minutes 8).
-3. Open the HR desk (unlocked). A QR code appears above the reports. On the **HR phone**: WhatsApp → Settings → Linked devices → Link a device → scan.
-4. The panel turns green: "WhatsApp robot linked". From then on, **Send back** messages go out every 10 minutes (8:30 am–10:30 pm, Mon–Sat).
+Variable
+- `HR_ENDPOINT`: the Apps Script `/exec` URL
 
-Check each person's number in the **Team contacts** tab (filled from Callyzer; HR can edit it there or in the Send back box).
+## Apps Script → Project settings → Script properties
+- `GH_TOKEN`: GitHub → Settings → Developer settings → Fine-grained tokens → New token →
+  only this repository → Repository permissions → **Actions: Read and write**. Lets the HR desk start the Callyzer robot.
 
-Notes
-- WhatsApp may log the robot out now and then (phone offline for 14+ days, or WhatsApp security checks). The HR desk then shows the QR again.
-- The robot sends at most 25 messages per run, at a human pace. Automated sending is against WhatsApp's terms for personal accounts; keep volume low.
+## WhatsApp link (once)
+Actions → "WhatsApp send-back" → Run workflow. Open the HR desk (unlocked): a QR code appears.
+On the HR phone: WhatsApp → Settings → Linked devices → Link a device → scan.
+
+## Notes
+- Callyzer's login page uses Google reCAPTCHA. The robot keeps its login between runs (encrypted), so it signs in rarely.
+  If Callyzer ever asks for a CAPTCHA, the check fails with that message: sign in to Callyzer once by hand, then try again.
+- The robots log only counts (the repository is public).
+- WhatsApp may log the robot out occasionally; the HR desk then shows the QR again.
+  Automated sending from a personal WhatsApp account is against WhatsApp's terms; volume is capped at 25 per run.

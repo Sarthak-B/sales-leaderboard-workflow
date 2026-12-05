@@ -1,0 +1,296 @@
+"""Callyzer robot (Playwright) — does what HR does by hand in Callyzer.
+
+Started from the HR desk ("Check in Callyzer") through GitHub Actions. For each date:
+
+  1. Open web.callyzer.co (saved login; signs in with email + password only when it has expired)
+  2. Reports → Periodic Reports
+  3. From / To date = that day, 12:00 AM – 11:59 PM
+  4. Call Method = Phone Call → Apply → read the Employee Summary table
+  5. Call Method = WhatsApp Call → Apply → read it again
+  6. Add up every number a person uses (e.g. both of Shivam's numbers)
+
+…and saves per person per day: calls, connected calls, talk time (Conn. Calls Duration),
+working hours, idle hours, WhatsApp calls / talk time → "Callyzer" tab of the HR sheet.
+
+Environment
+    CALLYZER_EMAIL, CALLYZER_PASSWORD   Callyzer web login (secrets)
+    AGENT_TOKEN                         robot token from the Apps Script (secret)
+    HR_ENDPOINT                         the Apps Script /exec URL (variable)
+    DATES                               "03/12/2026,04/12/2026" (default: today)
+    CZ_STATE                            where the saved login lives, default cz-state.json
+    NAME_ALIASES                        optional JSON {"callyzer name": "HR sheet name"}
+
+Logs only counts — the repository is public.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import os
+import re
+import sys
+import time
+
+import requests
+
+IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
+APP = "https://web.callyzer.co"
+UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+      "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+
+
+# ---------------- pure helpers (unit-tested) ----------------
+def secs(t: str) -> int:
+    """'2h 12m 13s' / '0h 0m 1s' / '' -> seconds"""
+    m = re.match(r"^\s*(?:(\d+)\s*h)?\s*(?:(\d+)\s*m)?\s*(?:(\d+)\s*s)?\s*$", str(t or ""))
+    if not m or not any(m.groups()):
+        return 0
+    return int(m.group(1) or 0) * 3600 + int(m.group(2) or 0) * 60 + int(m.group(3) or 0)
+
+
+def split_employee(cell: str) -> tuple[str, str]:
+    """'Sourav Kumar (+91-7060162221)' -> ('Sourav Kumar', '+917060162221')"""
+    m = re.match(r"^\s*(.*?)\s*\(\s*(\+?[\d\- ]+)\s*\)\s*$", str(cell or ""))
+    if not m:
+        return str(cell or "").strip(), ""
+    return m.group(1).strip(), "+" + re.sub(r"\D", "", m.group(2))
+
+
+def person_key(name: str, aliases: dict) -> str:
+    raw = re.sub(r"\s+", " ", str(name or "").strip())
+    if raw.lower() in aliases:
+        return aliases[raw.lower()]
+    first = re.sub(r"[^A-Za-z]", "", raw.split(" ")[0] if raw else "")
+    return first[:1].upper() + first[1:].lower() if first else ""
+
+
+def num(v) -> int:
+    try:
+        return int(re.sub(r"[^\d]", "", str(v)) or 0)
+    except ValueError:
+        return 0
+
+
+def summarise(date: str, phone: list[dict], wa: list[dict], aliases: dict) -> tuple[list[dict], list[dict]]:
+    people: dict[str, dict] = {}
+
+    def slot(row):
+        name, number = split_employee(row.get("Employee", ""))
+        k = person_key(name, aliases)
+        if not k:
+            return None
+        p = people.setdefault(k, {"date": date, "name": k, "numbers": [], "calls": 0, "connected": 0, "talkSec": 0,
+                                  "workSec": 0, "idleSec": 0, "waCalls": 0, "waTalkSec": 0})
+        if number and number not in p["numbers"]:
+            p["numbers"].append(number)
+        return p
+
+    for r in phone:
+        p = slot(r)
+        if p:
+            p["calls"] += num(r.get("Total Calls"))
+            p["connected"] += num(r.get("Connected Calls"))
+            p["talkSec"] += secs(r.get("Conn. Calls Duration"))
+            p["workSec"] += secs(r.get("Working Hours"))
+            p["idleSec"] += secs(r.get("Idle Hours"))
+    for r in wa:
+        p = slot(r)
+        if p:
+            p["waCalls"] += num(r.get("Connected Calls"))
+            p["waTalkSec"] += secs(r.get("Conn. Calls Duration"))
+    rows = [p for p in people.values() if p["calls"] or p["waCalls"]]
+    return rows, [{"name": p["name"], "numbers": p["numbers"]} for p in people.values()]
+
+
+# ---------------- HR desk ----------------
+def desk(body: dict) -> dict:
+    body = {**body, "token": os.environ["AGENT_TOKEN"]}
+    r = requests.post(os.environ["HR_ENDPOINT"], data=json.dumps(body), headers={"Content-Type": "text/plain"}, timeout=120)
+    try:
+        return r.json()
+    except ValueError:
+        return {"ok": False, "error": f"HTTP {r.status_code}"}
+
+
+def job(state: str, note: str = "", dates: list[str] | None = None) -> None:
+    desk({"action": "czJob", "state": state, "note": note, "dates": dates or [], "run": os.environ.get("GITHUB_RUN_ID", "")})
+
+
+# ---------------- Callyzer screens ----------------
+READ_TABLE = r"""() => {
+  const head = [...document.querySelectorAll('thead.data-grid-header')]
+    .find(h => /Conn\. Calls Duration/.test(h.textContent) && /Working Hours/.test(h.textContent));
+  if (!head) return {error: 'Employee Summary table not found'};
+  // leaf column names (group headers like "Incoming" span several columns on the 2nd header row)
+  const rows = [...head.querySelectorAll('tr')], leaves = [];
+  const second = rows[1] ? [...rows[1].querySelectorAll('th')].map(t => t.textContent.trim().replace(/\s+/g, ' ')) : [];
+  let si = 0;
+  [...rows[0].querySelectorAll('th')].forEach(th => {
+    const name = th.textContent.trim().replace(/\s+/g, ' '), span = +th.getAttribute('colspan') || 1;
+    if (span > 1) { for (let i = 0; i < span; i++) leaves.push(name + ' · ' + (second[si++] || i)); }
+    else leaves.push(name);
+  });
+  const wrap = head.closest('.data-grid-wrapper') || head.closest('table').parentElement.parentElement;
+  const body = wrap.querySelector('table.data-grid-table--body') || wrap.querySelector('tbody');
+  const out = [...body.querySelectorAll('tbody tr, tr')].map(tr => {
+    const tds = [...tr.querySelectorAll('td')].map(td => td.textContent.trim().replace(/\s+/g, ' '));
+    const o = {}; leaves.forEach((n, i) => { if (!(n in o)) o[n] = tds[i] ?? ''; }); return o;
+  }).filter(o => o.Employee);
+  const pager = (wrap.parentElement.textContent.match(/(\d+)\s*-\s*(\d+)\s*of\s*(\d+)/) || []).slice(1).map(Number);
+  return {leaves, rows: out, pager};
+}"""
+
+
+def signed_in(page) -> bool:
+    return "manageReports" in page.url and page.locator("input.for-datePicker").count() > 0
+
+
+def login(page) -> None:
+    page.goto(f"{APP}/login", wait_until="domcontentloaded")
+    page.wait_for_timeout(2500)
+    if signed_in(page):
+        return
+    email = page.locator('input[type="email"], input[formcontrolname*="mail" i], input[name*="mail" i], input[formcontrolname*="user" i]').first
+    pw = page.locator('input[type="password"]').first
+    email.fill(os.environ["CALLYZER_EMAIL"])
+    pw.fill(os.environ["CALLYZER_PASSWORD"])
+    page.locator('button[type="submit"], button:has-text("Login"), button:has-text("Log in"), button:has-text("Sign in")').first.click()
+    for _ in range(40):
+        page.wait_for_timeout(1000)
+        if page.locator('iframe[src*="recaptcha"][title*="challenge" i]').count():
+            raise RuntimeError("Callyzer asked for a CAPTCHA. Log in once by hand, then run again")
+        if "login" not in page.url.lower():
+            return
+    raise RuntimeError("Callyzer login did not go through (check CALLYZER_EMAIL / CALLYZER_PASSWORD)")
+
+
+def open_reports(page) -> None:
+    page.goto(f"{APP}/manageReports", wait_until="domcontentloaded")
+    page.wait_for_timeout(4000)
+    if not signed_in(page):
+        login(page)
+        page.goto(f"{APP}/manageReports", wait_until="domcontentloaded")
+        page.wait_for_timeout(4000)
+    if not signed_in(page):
+        raise RuntimeError("Could not open Periodic Reports")
+    for label in ("Skip tour", "Skip"):  # product tour pop-up
+        b = page.get_by_text(label, exact=True)
+        if b.count():
+            b.first.click()
+            break
+
+
+def pick_date(page, which: int, d: dt.date) -> None:
+    page.locator("input.for-datePicker").nth(which).click()
+    page.wait_for_timeout(500)
+    page.locator("select.monthselect:visible").first.select_option(str(d.month - 1))
+    page.locator("select.yearselect:visible").first.select_option(str(d.year))
+    page.wait_for_timeout(300)
+    page.locator("td.available:not(.off):visible").filter(has_text=re.compile(rf"^\s*{d.day}\s*$")).first.click()
+    page.wait_for_timeout(400)
+    want = d.strftime("%d %b %Y")
+    got = page.locator("input.for-datePicker").nth(which).input_value()
+    if got != want:
+        raise RuntimeError(f"Date picker shows {got}, expected {want}")
+
+
+def pick_method(page, method: str) -> None:
+    box = page.locator("div.form-group").filter(has=page.get_by_text(re.compile(r"Select\s+Call Method"))).first
+    box.locator(".dropdown-btn").click()
+    page.wait_for_timeout(300)
+    items = box.locator("li.multiselect-item-checkbox")
+    for i in range(items.count()):
+        it = items.nth(i)
+        checked = it.locator("input[type=checkbox]").is_checked()
+        if (it.inner_text().strip() == method) != checked:
+            it.click()
+            page.wait_for_timeout(200)
+    page.locator("body").click(position={"x": 5, "y": 5})
+
+
+def read_summary(page) -> list[dict]:
+    page.get_by_role("button", name="Apply").first.click()
+    page.wait_for_load_state("networkidle")
+    page.wait_for_timeout(2500)
+    rows: list[dict] = []
+    for _ in range(20):  # pages
+        t = page.evaluate(READ_TABLE)
+        if t.get("error"):
+            raise RuntimeError(t["error"])
+        need = {"Employee", "Total Calls", "Connected Calls", "Conn. Calls Duration", "Working Hours", "Idle Hours"}
+        if not need.issubset(t["leaves"]):
+            raise RuntimeError("Employee Summary columns changed: " + ", ".join(sorted(need - set(t["leaves"]))))
+        rows += t["rows"]
+        pager = t.get("pager") or []
+        if len(pager) == 3 and pager[1] < pager[2]:
+            nxt = page.locator('[aria-label*="next" i], button:has(i[class*="right"]), .pagination-next').last
+            if not nxt.count():
+                break
+            nxt.click()
+            page.wait_for_timeout(2000)
+            continue
+        break
+    return rows
+
+
+def main() -> int:
+    for k in ("AGENT_TOKEN", "HR_ENDPOINT", "CALLYZER_EMAIL", "CALLYZER_PASSWORD"):
+        if not os.environ.get(k):
+            print(f"Missing setting: {k}")
+            return 1
+    aliases = {k.lower(): v for k, v in json.loads(os.environ.get("NAME_ALIASES") or "{}").items()}
+    today = dt.datetime.now(IST).date()
+    dates = []
+    for s in (os.environ.get("DATES") or "").split(","):
+        s = s.strip()
+        if s:
+            dd, mm, yy = s.split("/")
+            dates.append(dt.date(int(yy), int(mm), int(dd)))
+    dates = sorted(set(dates)) or [today]
+    labels = [d.strftime("%d/%m/%Y") for d in dates]
+    job("running", "Opening Callyzer", labels)
+
+    from playwright.sync_api import sync_playwright
+
+    state_file = os.environ.get("CZ_STATE", "cz-state.json")
+    saved = 0
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True, args=["--disable-blink-features=AutomationControlled"])
+            ctx = browser.new_context(user_agent=UA, viewport={"width": 1470, "height": 900}, locale="en-IN",
+                                      timezone_id="Asia/Kolkata",
+                                      storage_state=state_file if os.path.exists(state_file) else None)
+            page = ctx.new_page()
+            open_reports(page)
+            ctx.storage_state(path=state_file)  # keep the login for next time
+            contacts: dict[str, set] = {}
+            for d in dates:
+                job("running", f"Reading {d:%d %b}", labels)
+                pick_date(page, 0, d)
+                pick_date(page, 1, d)
+                pick_method(page, "Phone Call")
+                phone = read_summary(page)
+                pick_method(page, "WhatsApp Call")
+                wa = read_summary(page)
+                rows, cts = summarise(d.strftime("%d/%m/%Y"), phone, wa, aliases)
+                for c in cts:
+                    contacts.setdefault(c["name"], set()).update(c["numbers"])
+                res = desk({"action": "callyzer", "rows": rows, "contacts": []})
+                if not res.get("ok"):
+                    raise RuntimeError("HR desk refused the rows: " + str(res.get("error")))
+                saved += len(rows)
+                print(f"{d:%d/%m}: {len(phone)} numbers read → {len(rows)} people with calls")
+            desk({"action": "callyzer", "rows": [], "contacts": [{"name": k, "numbers": sorted(v)} for k, v in contacts.items()]})
+            ctx.storage_state(path=state_file)
+            browser.close()
+    except Exception as e:  # tell HR in the desk, then fail the run
+        job("failed", str(e)[:200], labels)
+        print("Failed:", type(e).__name__)
+        return 1
+    job("done", f"{saved} person-days updated", labels)
+    print(f"Done: {saved} person-days")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -17,6 +17,8 @@
  *  - addShots : (HR PIN) extra screenshots for a report.
  *  - shot     : (HR PIN) one screenshot as a data URL.
  *  - roster   : team names for the report form's name picker (no PIN, names only).
+ *  - czCheck  : (HR PIN) start the Callyzer Playwright robot in GitHub Actions for some dates.
+ *  - czJob    : (HR PIN) how that robot run is going.
  *  - auth     : (HR PIN) quick PIN check, no data.
  *  - delete   : (HR PIN) remove one report row; its screenshots go to Drive's bin.
  *  - reset    : (HR PIN, confirm: "RESET") remove every report row and bin all screenshots.
@@ -70,6 +72,7 @@ function doGet(e) {
     if (p.action === 'outbox') return out(agentOk(p.token) ? { ok: true, items: outboxQueued() } : { ok: false, error: 'token' });
     if (!pinOk(p.pin)) return out({ ok: false, error: 'pin' });
     if (p.action === 'waState') return out({ ok: true, wa: waState() });
+    if (p.action === 'czJob') return out({ ok: true, job: czJob() });
     if (p.action === 'auth') return out({ ok: true });
     if (p.action === 'list') return out({ ok: true, reports: listReports(), data: sheetData() });
     if (p.action === 'reports') return out({ ok: true, reports: listReports() });
@@ -97,13 +100,14 @@ function doPost(e) {
     } catch (err) { return out({ ok: false, error: String(err) }); }
   }
   // Robots (GitHub Actions) authenticate with the AGENT_TOKEN script property instead of the HR PIN.
-  if (/^(callyzer|outboxMark|waState)$/.test(b.action || '')) {
+  if (/^(callyzer|outboxMark|waState|czJob)$/.test(b.action || '')) {
     if (!agentOk(b.token)) return out({ ok: false, error: 'token' });
     const lk = LockService.getScriptLock(); lk.waitLock(20000);
     try {
       if (b.action === 'callyzer') return out(saveCallyzer(b.rows || [], b.contacts || []));
       if (b.action === 'outboxMark') return out(outboxMark(b.id, b.status, b.error));
       if (b.action === 'waState') { setWaState(b); return out({ ok: true }); }
+      if (b.action === 'czJob') { setCzJob(b); return out({ ok: true }); }
     } catch (err) { return out({ ok: false, error: String(err) }); } finally { lk.releaseLock(); }
   }
   const lock = LockService.getScriptLock();
@@ -112,6 +116,7 @@ function doPost(e) {
     if (!pinOk(b.pin)) return out({ ok: false, error: 'pin' });
     if (b.action === 'update') return out(update(b.id, b.patch || {}));
     if (b.action === 'sendBack') return out(sendBack(b));
+    if (b.action === 'czCheck') return out(triggerCallyzer(b.dates || []));
     if (b.action === 'addShots') return out(addShots(b.id, b.shots || []));
     if (b.action === 'delete') return out(deleteReport(b.id));
     if (b.action === 'reset') return out(b.confirm === 'RESET' ? resetReports() : { ok: false, error: 'confirm' });
@@ -608,3 +613,31 @@ function waState() {
   if (o.qr && Date.now() - new Date(o.at).getTime() > 5 * 60e3) o.qr = '';   // QR codes expire
   return o;
 }
+
+
+/* ---- Callyzer robot runs (GitHub Actions, started from the HR desk) ---- */
+// Needs Script property GH_TOKEN: a GitHub fine-grained token for this repo with "Actions: Read and write".
+function triggerCallyzer(dates) {
+  const props = PropertiesService.getScriptProperties(), gh = props.getProperty('GH_TOKEN');
+  if (!gh) return { ok: false, error: 'GH_TOKEN missing' };
+  dates = (dates || []).filter(d => /^\d{2}\/\d{2}\/\d{4}$/.test(d)).filter((d, i, a) => a.indexOf(d) === i).slice(0, 7);
+  if (!dates.length) return { ok: false, error: 'no dates' };
+  const cache = CacheService.getScriptCache(), cur = JSON.parse(cache.get('czJob') || 'null');
+  if (cur && /queued|running/.test(cur.state) && Date.now() - new Date(cur.at).getTime() < 10 * 60e3 &&
+      dates.every(d => (cur.dates || []).indexOf(d) >= 0)) return { ok: true, job: cur, already: true };
+  const repo = props.getProperty('GH_REPO') || 'Sarthak-B/sales-leaderboard-workflow';
+  const r = UrlFetchApp.fetch('https://api.github.com/repos/' + repo + '/actions/workflows/callyzer-verify.yml/dispatches', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + gh, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+    payload: JSON.stringify({ ref: 'main', inputs: { dates: dates.join(',') } })
+  });
+  if (r.getResponseCode() !== 204) return { ok: false, error: 'GitHub said ' + r.getResponseCode() };
+  const job = { state: 'queued', dates: dates, at: new Date().toISOString(), note: 'Starting the Callyzer robot' };
+  cache.put('czJob', JSON.stringify(job), 21600);
+  return { ok: true, job: job };
+}
+function setCzJob(b) {
+  const job = { state: b.state || 'running', dates: b.dates || [], note: String(b.note || '').slice(0, 200), at: new Date().toISOString(), run: b.run || '' };
+  CacheService.getScriptCache().put('czJob', JSON.stringify(job), 21600);
+}
+function czJob() { return JSON.parse(CacheService.getScriptCache().get('czJob') || 'null'); }

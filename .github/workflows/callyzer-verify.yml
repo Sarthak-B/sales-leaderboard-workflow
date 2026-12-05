@@ -1,0 +1,76 @@
+name: Callyzer check (Playwright)
+
+# Started from the HR desk ("Check in Callyzer"), or by hand. Also runs once a night for the day before.
+on:
+  workflow_dispatch:
+    inputs:
+      dates:
+        description: "Dates to read, dd/mm/yyyy, comma separated (empty = today)"
+        default: ""
+  schedule:
+    - cron: "40 18 * * *"   # 12:10 am IST: final numbers for the day before
+
+concurrency:
+  group: callyzer-verify
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: agent/requirements.txt
+      - run: pip install -r agent/requirements.txt playwright==1.49.1 && python -m playwright install --with-deps chromium
+
+      # The Callyzer login is kept between runs only as an encrypted file (ROBOT_KEY stays in Secrets).
+      - name: Restore the Callyzer login
+        uses: actions/cache/restore@v4
+        with:
+          path: cz-state.enc
+          key: cz-state-${{ github.run_id }}
+          restore-keys: cz-state-
+      - name: Unlock the Callyzer login
+        env:
+          ROBOT_KEY: ${{ secrets.ROBOT_KEY }}
+        run: |
+          if [ -z "$ROBOT_KEY" ]; then echo "Add the ROBOT_KEY secret first"; exit 1; fi
+          if [ -f cz-state.enc ]; then
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:ROBOT_KEY -in cz-state.enc -out cz-state.json || rm -f cz-state.json
+            rm -f cz-state.enc
+          fi
+
+      - name: Do HR's Callyzer steps
+        env:
+          CALLYZER_EMAIL: ${{ secrets.CALLYZER_EMAIL }}
+          CALLYZER_PASSWORD: ${{ secrets.CALLYZER_PASSWORD }}
+          AGENT_TOKEN: ${{ secrets.AGENT_TOKEN }}
+          HR_ENDPOINT: ${{ vars.HR_ENDPOINT }}
+          NAME_ALIASES: ${{ secrets.NAME_ALIASES }}
+          DATES: ${{ github.event.inputs.dates }}
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ]; then export DATES=$(TZ=Asia/Kolkata date -d yesterday +%d/%m/%Y); fi
+          python agent/callyzer_verify.py
+
+      - name: Lock the Callyzer login again
+        if: always()
+        env:
+          ROBOT_KEY: ${{ secrets.ROBOT_KEY }}
+        run: |
+          if [ -f cz-state.json ]; then
+            openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:ROBOT_KEY -in cz-state.json -out cz-state.enc
+            rm -f cz-state.json
+          fi
+      - name: Save the Callyzer login
+        if: always() && hashFiles('cz-state.enc') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: cz-state.enc
+          key: cz-state-${{ github.run_id }}

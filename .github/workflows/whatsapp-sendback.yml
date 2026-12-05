@@ -43,7 +43,7 @@ jobs:
           open(os.environ["GITHUB_OUTPUT"], "a").write(f"n={n}\n")
           PY
 
-      # The HR WhatsApp login is stored only as an encrypted file (WA_PROFILE_KEY never leaves Secrets).
+      # The HR WhatsApp login is stored only as an encrypted file (ROBOT_KEY never leaves Secrets).
       - name: Restore the WhatsApp login
         if: steps.check.outputs.n != '0' || github.event_name == 'workflow_dispatch'
         uses: actions/cache/restore@v4
@@ -54,11 +54,11 @@ jobs:
       - name: Unlock the WhatsApp login
         if: steps.check.outputs.n != '0' || github.event_name == 'workflow_dispatch'
         env:
-          WA_PROFILE_KEY: ${{ secrets.WA_PROFILE_KEY }}
+          ROBOT_KEY: ${{ secrets.ROBOT_KEY }}
         run: |
-          if [ -z "$WA_PROFILE_KEY" ]; then echo "Add the WA_PROFILE_KEY secret first"; exit 1; fi
+          if [ -z "$ROBOT_KEY" ]; then echo "Add the ROBOT_KEY secret first"; exit 1; fi
           if [ -f wa-profile.enc ]; then
-            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:WA_PROFILE_KEY -in wa-profile.enc | tar -xz || echo "Could not unlock the saved login; HR will need to scan again"
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:ROBOT_KEY -in wa-profile.enc | tar -xz || echo "Could not unlock the saved login; HR will need to scan again"
             rm -f wa-profile.enc
           fi
 
@@ -77,11 +77,11 @@ jobs:
       - name: Lock the WhatsApp login again
         if: always()
         env:
-          WA_PROFILE_KEY: ${{ secrets.WA_PROFILE_KEY }}
+          ROBOT_KEY: ${{ secrets.ROBOT_KEY }}
         run: |
           if [ -d wa-profile ]; then
             rm -rf wa-profile/Default/Cache wa-profile/Default/"Code Cache" wa-profile/Default/GPUCache wa-profile/ShaderCache
-            tar -cz wa-profile | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:WA_PROFILE_KEY -out wa-profile.enc
+            tar -cz wa-profile | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:ROBOT_KEY -out wa-profile.enc
             rm -rf wa-profile
           fi
       - name: Save the WhatsApp login

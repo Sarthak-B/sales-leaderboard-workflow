@@ -571,6 +571,18 @@ html.hr-locked #v-verify #verifyGate{padding-top:clamp(24px,8vh,90px)}
 .wa-bot .qrimg{width:168px;height:168px;border-radius:12px;background:#fff;padding:8px;flex:none}
 .wa-bot.qr{align-items:flex-start}
 @media (max-width:600px){.wa-bot.qr{flex-direction:column}}
+.cz-go{margin-top:6px;border:1px solid var(--gline,rgba(48,203,75,.45));background:var(--gtint,rgba(48,203,75,.1));color:var(--acid);border-radius:999px;padding:6px 12px;font:700 12px var(--body);cursor:pointer;letter-spacing:0;text-transform:none}
+.cz-go:hover{background:var(--grad);color:#fff;border-color:transparent}
+.cz-go:disabled{opacity:.5;cursor:default}
+.cz-bar{display:flex;align-items:center;gap:12px;margin:0 0 12px;padding:12px 16px;border-radius:16px;background:var(--bg-2);border:1px solid var(--line);font-size:13px;color:var(--ink-2)}
+.cz-bar[hidden]{display:none}
+.cz-bar b{color:var(--ink)}
+.cz-bar .sp3{width:16px;height:16px;border-radius:50%;border:2px solid var(--line-2);border-top-color:var(--acid);animation:hrdspin .8s linear infinite;flex:none}
+.cz-bar .dot{width:9px;height:9px;border-radius:50%;flex:none;background:var(--acid)}
+.cz-bar.failed .dot{background:var(--coral)}
+.cz-bar .grow{flex:1}
+.cz-bar .cz-go{margin:0}
+@media (max-width:600px){.cz-bar{flex-wrap:wrap}}
 .fl-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .na-tg{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--ink-2);cursor:pointer;padding:5px 11px 5px 8px;border-radius:999px;border:1px solid var(--line-2);background:var(--bg-2);user-select:none}
 .na-tg input{appearance:none;-webkit-appearance:none;width:16px;height:16px;border-radius:5px;border:1.5px solid var(--line-2);margin:0;display:grid;place-items:center;cursor:pointer;transition:background .2s,border-color .2s}
@@ -911,6 +923,7 @@ dialog.dial-d::backdrop,dialog.paste-d::backdrop{background:var(--backdrop);back
             <button type="button" class="date-pill" id="dayBtn" aria-label="Pick the day"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span id="dayLbl">Today</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg><input type="date" id="dayPick" tabindex="-1" aria-hidden="true"></button>
           </div>
           <div class="card" id="missingCard" data-reveal style="margin-bottom:16px"></div>
+          <div class="cz-bar" id="czBar" hidden></div>
           <div class="wa-bot" id="waBot" hidden></div>
           <div class="q" id="queue"></div>
           <div class="danger-zone" id="dangerZone"><div><b>Start fresh</b><span>Delete every report, its screenshots and this device's saved desk data. Your discipline, Zoom and leaderboard sheets are not touched.</span></div><button class="btn sm ghost del" type="button" id="resetBtn">Reset desk</button></div>
@@ -1167,7 +1180,7 @@ let REPORTS=[],PIN=pinStore.get(),liveOk=false,booted=false;
 function setLocked(on){document.documentElement.classList.toggle('hr-locked',!!on)}
 setLocked(LIVE);
 let lockOn=false;
-function enableLock(){setLocked(false);if(lockOn)return;startWaPoll();lockOn=true;const lb=$('#lockBtn');lb.hidden=false;lb.addEventListener('click',()=>lockDesk('Locked'));
+function enableLock(){setLocked(false);if(lockOn)return;startWaPoll();czPoll();lockOn=true;const lb=$('#lockBtn');lb.hidden=false;lb.addEventListener('click',()=>lockDesk('Locked'));
   let last=0;const touch=()=>{const n=Date.now();if(n-last>15e3){last=n;if(PIN)pinStore.set(PIN)}};
   ['pointerdown','keydown','scroll','touchstart'].forEach(ev=>addEventListener(ev,touch,{passive:true}));
   setInterval(()=>{if(PIN&&!pinStore.get())lockDesk('Locked after 30 minutes without activity')},30e3);startPoll()}
@@ -1231,7 +1244,8 @@ function verify(r){
     phres=!r.phone&&!cz.talk?'ok':over<=TOL?'ok':over<=30?'warn':'bad';
     phsrc=`Callyzer talk time <b>${fmtL(cz.talk)}</b>${over>TOL?` · claimed <b>${fmtL(over)}</b> more`:''}<small>${cz.connected} of ${cz.calls} calls connected · working hours ${fmtL(cz.work||0)} incl. ${fmtL(cz.idle||0)} idle${cz.at?' · synced '+esc(cz.at.split(' ')[1]||cz.at):''}</small>`}
   else if(czDay){phres=r.phone?'bad':'ok';phsrc=r.phone?'<b>No calls in Callyzer</b> for this person on this day':'None claimed, none in Callyzer'}
-  else{phres=r.phone?'pend':'ok';phsrc='Callyzer not synced for this day yet<small>The Callyzer robot reads it every 30 minutes</small>'}
+  else{phres=r.phone?'pend':'ok';phsrc=`Not checked in Callyzer yet<small>${LIVE?`<button type="button" class="cz-go" data-cz="${esc(date)}">Check in Callyzer</button>`:'The Callyzer robot fills this in'}</small>`}
+  if(cz&&LIVE)phsrc+=`<small><button type="button" class="cz-go" data-cz="${esc(date)}">Check again</button></small>`;
   C.push({f:'Phone',k:'phone',claim:fmtL(r.phone),src:phsrc,res:phres});
   C.push({f:'Meeting',k:'meeting',claim:fmtL(r.meeting),src:'No meeting log in the sheets<small>HR confirms</small>',res:r.meeting?'pend':'ok'});
   const zr=key&&DATA.zoomReport&&DATA.zoomReport[`${key}|${date}`],pzZ=(DATA.personal||[]).filter(p=>p.key===key&&p.date===date),pzMin=pzZ.reduce((a,p)=>a+p.min,0);
@@ -1363,6 +1377,28 @@ $('#sbForm').addEventListener('submit',async e=>{e.preventDefault();const id=sbI
   DATA.contacts=DATA.contacts||{};DATA.contacts[String(r.name||'').trim().toLowerCase()]=to;
   closeDlg($('#sbD'));renderQueue();toast('Sent back. The robot will WhatsApp '+String(r.name||'them').split(' ')[0]);pollWa()});
 
+/* ---------- Callyzer robot (Playwright in GitHub Actions) ---------- */
+let czT=null,czLast=null,czAuto=false;
+function pendingDatesMissing(){const CZ=DATA.callyzer||{};return[...new Set(allReports().filter(r=>statusOf(r)==='pending'&&r.date&&r.phone>0).map(r=>r.date))].filter(d=>!Object.keys(CZ).some(k=>k.endsWith('|'+d)))}
+function czRender(job){const el=$('#czBar');if(!LIVE){el.hidden=true;return}el.hidden=false;
+  const miss=pendingDatesMissing(),ago=job&&job.at?Math.max(0,Math.round((Date.now()-new Date(job.at))/60e3)):null,ds=job&&job.dates?job.dates.map(d=>d.slice(0,5)).join(', '):'';
+  if(job&&/queued|running/.test(job.state)){el.className='cz-bar running';el.innerHTML=`<span class="sp3"></span><span class="grow"><b>Callyzer robot is checking ${esc(ds)}</b> · ${esc(job.note||'working')}${ago!=null?` · started ${ago<1?'just now':ago+' min ago'}`:''}<br><small>It signs in to Callyzer and reads Periodic Reports, the same steps HR follows. Usually takes 2–3 minutes.</small></span>`;return}
+  if(job&&job.state==='failed'){el.className='cz-bar failed';el.innerHTML=`<span class="dot"></span><span class="grow"><b>Callyzer check failed</b> · ${esc(job.note||'')}</span><button type="button" class="cz-go" data-czall>Try again</button>`}
+  else{el.className='cz-bar';el.innerHTML=`<span class="dot"></span><span class="grow">${job&&job.state==='done'?`<b>Callyzer checked ${esc(ds)}</b> · ${esc(job.note||'')}${ago!=null?` · ${ago<1?'just now':ago+' min ago'}`:''}`:'<b>Callyzer</b> · phone time is checked against Callyzer talk time'}${miss.length?`<br><small>${miss.length} day${miss.length>1?'s':''} with waiting reports not checked yet: ${miss.map(d=>d.slice(0,5)).join(', ')}</small>`:''}</span>${miss.length?`<button type="button" class="cz-go" data-czall>Check in Callyzer</button>`:''}`}
+  const b=el.querySelector('[data-czall]');if(b)b.onclick=()=>runCallyzer(pendingDatesMissing().length?pendingDatesMissing():(job&&job.dates)||[])}
+async function runCallyzer(dates){dates=(dates||[]).filter(Boolean);if(!dates.length){toast('No report dates to check');return}
+  $$('[data-cz],[data-czall]').forEach(b=>b.disabled=true);
+  let j=null;try{j=await apiPost({action:'czCheck',pin:PIN,dates})}catch(e){}
+  if(!j||!j.ok){toast(j&&j.error==='GH_TOKEN missing'?'Add the GitHub token (GH_TOKEN) to the Apps Script first':'Could not start the Callyzer robot'+(j&&j.error?': '+j.error:''));$$('[data-cz],[data-czall]').forEach(b=>b.disabled=false);return}
+  toast(j.already?'Already checking those days in Callyzer':'Callyzer robot started');czRender(j.job);czPoll(true)}
+async function czPoll(fast){clearTimeout(czT);if(!LIVE||!PIN||!liveOk)return;let job=null;
+  try{const j=await apiGet({action:'czJob',pin:PIN});if(j.ok)job=j.job}catch(e){}
+  const was=czLast&&czLast.state,now=job&&job.state;czLast=job;
+  if(was&&/queued|running/.test(was)&&now==='done'){const st=await loadLive();if(st==='ok'){renderQueue();toast('Callyzer numbers are in')}}
+  czRender(job);
+  if(!czAuto&&!(job&&/queued|running/.test(job.state))){czAuto=true;const miss=pendingDatesMissing();if(miss.length){runCallyzer(miss);return}}
+  czT=setTimeout(()=>czPoll(),job&&/queued|running/.test(job.state)?8000:60000)}
+
 /* ---------- WhatsApp robot status (shown to HR) ---------- */
 let waT=null;
 async function pollWa(){if(!LIVE||!PIN||!liveOk)return;try{const j=await apiGet({action:'waState',pin:PIN});if(!j.ok)return;const w=j.wa||{},el=$('#waBot');el.hidden=false;
@@ -1425,6 +1461,7 @@ function bindVerify(){
   $('#dayBtn').addEventListener('click',e=>{const i=$('#dayPick');try{i.showPicker()}catch(err){i.focus();i.click()}});
   $('#queue').addEventListener('change',async e=>{const i=e.target.closest('[data-acc]');if(!i)return;const r=allReports().find(x=>x.id===i.dataset.id);await saveState(r.id,{acc:{...(r.state.acc||{}),[i.dataset.acc]:i.checked}});renderQueue()});
   $('#queue').addEventListener('click',async e=>{
+    const czb=e.target.closest('[data-cz]');if(czb){runCallyzer([czb.dataset.cz]);return}
     const t=e.target.closest('[data-dial],[data-approve],[data-return],[data-undo],[data-del]');if(!t)return;
     if(t.dataset.dial)return openDial(t.dataset.dial);
     if(t.dataset.del){const r=allReports().find(x=>x.id===t.dataset.del);if(!r)return;
