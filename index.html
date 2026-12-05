@@ -1238,7 +1238,7 @@ function verify(r){
   C.push({f:'Date',claim:date||'—',src:dsrc+(sheetHas!=null&&sheetHas!==undefined?`<small>Discipline sheet already has ${fmtL(sheetHas)} for this day</small>`:'<small>Not in the discipline sheet yet</small>'),res:dres});
   C.push({f:'Working hours',claim:fmtL(r.claimed),src:r.claimed===sumParts?'Equals phone + meeting + Zoom + personal + WhatsApp':`Lines below add up to <b>${fmtL(sumParts)}</b> (${sumParts>r.claimed?'+':'−'}${fmtL(Math.abs(sumParts-r.claimed))})`,res:r.claimed===sumParts?'ok':'bad'});
   /* Phone vs Callyzer talk time (connected-call duration, all of the person's numbers added) */
-  const CZ=DATA.callyzer||{},cz=key&&CZ[`${key}|${date}`],czDay=Object.keys(CZ).some(k=>k.endsWith('|'+date)),TOL=10;
+  const CZ=DATA.callyzer||{},cz=czFor(key,date),czDay=Object.keys(CZ).some(k=>k.endsWith('|'+date)),TOL=10;
   let phsrc,phres;
   if(cz&&cz.talk!=null){const over=r.phone-cz.talk;
     phres=!r.phone&&!cz.talk?'ok':over<=TOL?'ok':over<=30?'warn':'bad';
@@ -1351,8 +1351,8 @@ function msgChip(r){const m=r.msg;if(!m)return'';const t={queued:'WhatsApp queue
   return `<span class="msg-chip ${esc(m.status)}" title="${esc(m.error||'')}">${t}</span>`}
 function buildMsg(r,v){const first=String(r.name||'').split(' ')[0]||'there';
   const lines=v.C.filter(c=>c.res==='bad'||c.res==='warn').map(c=>{
-    if(c.fk==='focus'){const cz=(DATA.callyzer||{})[`${keyOf(r.name)}|${r.date}`];if(cz&&cz.focus!=null)return `• Focus hours: Callyzer shows ${fmtL(cz.focus)} of working time between 9:45 AM and 2 PM. It needs to be at least 2h 30m.`;return null}
-    if(c.k==='phone'){const cz=(DATA.callyzer||{})[`${keyOf(r.name)}|${r.date}`];if(cz&&cz.talk!=null)return `• Phone: you reported ${fmtL(r.phone)}, but Callyzer shows ${fmtL(cz.talk)} of talk time.`}
+    if(c.fk==='focus'){const cz=czFor(keyOf(r.name),r.date);if(cz&&cz.focus!=null)return `• Focus hours: Callyzer shows ${fmtL(cz.focus)} of working time between 9:45 AM and 2 PM. It needs to be at least 2h 30m.`;return null}
+    if(c.k==='phone'){const cz=czFor(keyOf(r.name),r.date);if(cz&&cz.talk!=null)return `• Phone: you reported ${fmtL(r.phone)}, but Callyzer shows ${fmtL(cz.talk)} of talk time.`}
     return `• ${c.f}: you reported ${c.claim}. ${plain(c.src)}.`.replace(/\.\.$/,'.')});
   lines.splice(0,lines.length,...lines.filter(Boolean));
   return `Hi ${first}, HR has sent back your report for ${r.date||'the day'}.\n\n${lines.length?'Please check these and send it again:\n'+lines.join('\n'):'Please check your report and send it again.'}\n\nThanks,\nHR · FlexiFunnels`}
@@ -1366,6 +1366,13 @@ function openSendBack(id){const r=allReports().find(x=>x.id===id);if(!r)return;s
   const d=$('#sbD');d.showModal();requestAnimationFrame(()=>d.classList.add('in'));try{history.pushState({v:current,dlg:1},'')}catch(e){}
   setTimeout(()=>($('#sbTo').value?$('#sbMsg'):$('#sbTo')).focus(),60)}
 function keyOf(n){return String(n||'').trim().toLowerCase().split(/\s+/)[0]}
+/* Callyzer row for a person/day. Callyzer sometimes spells a name differently (Sahnawaz vs Shahnawaz):
+   allow a near match (1–2 letters) only when that Callyzer name is not itself someone on the team. */
+function lev(a,b){const d=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let p=d[0];d[0]=i;for(let j=1;j<=b.length;j++){const t=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t}}return d[b.length]}
+function czFor(key,date){const CZ=DATA.callyzer||{};if(!key||!date)return null;if(CZ[`${key}|${date}`])return CZ[`${key}|${date}`];
+  const team=new Set(roster().map(x=>keyOf(x.name)));let best=null,bd=9;
+  for(const k in CZ){const[n,d]=k.split('|');if(d!==date||team.has(n)||n.length<4)continue;const dist=lev(n,key);if(dist<=2&&dist<bd){bd=dist;best=CZ[k]}}
+  return best}
 $('#sbChips').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;const m=$('#sbMsg'),line='• '+b.dataset.r+'.';
   if(m.value.includes(line)){m.value=m.value.replace('\n'+line,'').replace(line+'\n','');b.classList.remove('on')}
   else{const i=m.value.lastIndexOf('\n\nThanks');m.value=i>=0?m.value.slice(0,i)+'\n'+line+m.value.slice(i):m.value+'\n'+line;b.classList.add('on')}try{tick()}catch(e){}});
