@@ -12,9 +12,8 @@ The leaderboard itself stays in the **Working Hours Discipline Leaderboard – S
 | `embed.html` | Paste-once loader for a FlexiFunnels custom HTML element. It pulls the latest `index.html` from `main` on every load, and holds the `HR_ENDPOINT` URL. |
 | `apps-script/Code.gs` | Backend: stores reports in the Daily Reports sheet and screenshots in Drive, and serves the cross-check data |
 | `apps-script/SETUP.md` | 10-minute setup for HR |
-| `agent/sync_discipline.py` | GitHub agent: writes HR-approved hours from Daily Reports into the FLEXI DISCIPLINE tab (Google service account) |
-| `agent/SERVICE_ACCOUNT.md` | Service-account setup, sharing and GitHub secrets |
-| `.github/workflows/sync-discipline.yml` | Runs the agent every 30 min, 8:30 am–10 pm IST, Mon–Sat (dry run until `SYNC_WRITE=true`) |
+| `agent/callyzer_verify.py` | Playwright robot (GitHub Actions) that reads Callyzer for the dates HR checks |
+| `agent/whatsapp_sender.py` | Playwright robot that sends "send back" messages from the HR WhatsApp |
 | `data.example.json` | Shape of the cross-check data (fictional names) |
 
 ## Views
@@ -31,6 +30,11 @@ The leaderboard itself stays in the **Working Hours Discipline Leaderboard – S
 - HR toggles which lines to accept, then approves or sends the report back.
 - HR can paste a WhatsApp "Performer Details" message, and it's saved as a report.
 
+**Leaderboard (updated by HR, by hand)**
+- Nothing writes to the leaderboard automatically. The desk only reads the discipline sheet.
+- Each approved report goes on the **Add to the leaderboard** list (and the "Leaderboard to-do" tab in the HR desk sheet) with the exact tab, cell and value to type, plus an Open cell link.
+- HR types the value, then presses **Mark added**. If the cell already holds that value, it is ticked off on its own.
+
 **Submit daily report (sales)**
 - Each type of time (phone, meeting, Zoom, personal, WhatsApp) has its own row with an hour dial and a minute dial. They tick as they turn and vibrate on phones (Android: vibration pulses; iPhone on iOS 18+: system haptic tap).
 - The total adds itself up. Zoom time needs recording links, and WhatsApp time needs screenshots.
@@ -41,4 +45,4 @@ This repo is public, so it contains **no team data**. Reports and the cross-chec
 
 ## Next
 
-Playwright step for real Zoom call durations (needs the Zoom login), added to the same agent.
+Playwright step for real Zoom call durations (needs the Zoom login).

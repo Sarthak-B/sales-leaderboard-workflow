@@ -24,6 +24,9 @@
  *  - reset    : (HR PIN, confirm: "RESET") remove every report row and bin all screenshots.
  *  - reports  : (HR PIN) just the reports (fast; the dashboard polls it).
  *  - refresh  : (HR PIN) re-read HR's sheets now instead of waiting for the 10-minute refresh.
+ *  - lbTodo   : (HR PIN) approved hours HR still has to type into the leaderboard (discipline sheet),
+ *               with the exact tab, cell and value. Nothing is ever written to that sheet by this script.
+ *  - lbDone   : (HR PIN, POST) HR marks one of those as added.
  *
  * Speed: a time trigger (installed by setup) re-reads HR's sheets every
  * 10 minutes and keeps the result cached, so the dashboard never waits on it.
@@ -47,7 +50,7 @@ const CFG = {
 
 const COLS = ['ID', 'Submitted at', 'Source', 'Name', 'Designation', 'Date', 'Reported', 'Phone', 'Meeting',
   'Zoom', 'Personal', 'WhatsApp', 'Note', 'Zoom links', 'Screenshot IDs', 'Original message',
-  'Status', 'WA verified', 'Accepted lines', 'Accepted', 'Reviewed at', 'Synced'];
+  'Status', 'WA verified', 'Accepted lines', 'Accepted', 'Reviewed at', 'Leaderboard'];
 // Time columns are real Sheets durations shown as "6h 04m" (value = minutes / 1440).
 const DUR_COLS = ['Reported', 'Phone', 'Meeting', 'Zoom', 'Personal', 'WhatsApp', 'WA verified', 'Accepted'];
 const DUR_FMT = '[h]"h "mm"m"';
@@ -77,6 +80,7 @@ function doGet(e) {
     if (p.action === 'list') return out({ ok: true, reports: listReports(), data: sheetData() });
     if (p.action === 'reports') return out({ ok: true, reports: listReports() });
     if (p.action === 'refresh') return out({ ok: true, reports: listReports(), data: sheetData(true) });
+    if (p.action === 'lbTodo') return out({ ok: true, items: leaderboardTodo() });
     if (p.action === 'shot') {
       const f = DriveApp.getFileById(p.id);
       const b = f.getBlob();
@@ -119,6 +123,7 @@ function doPost(e) {
     if (b.action === 'czCheck') return out(triggerCallyzer(b.dates || []));
     if (b.action === 'addShots') return out(addShots(b.id, b.shots || []));
     if (b.action === 'delete') return out(deleteReport(b.id));
+    if (b.action === 'lbDone') return out(leaderboardDone(b.id, b.undo));
     if (b.action === 'reset') return out(b.confirm === 'RESET' ? resetReports() : { ok: false, error: 'confirm' });
     return out({ ok: false, error: 'unknown action' });
   } catch (err) { return out({ ok: false, error: String(err) }); }
@@ -142,7 +147,8 @@ function reportsSheet() {
   } else {
     const head = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), 1)).getDisplayValues()[0];
     if (head.indexOf('Reported (min)') >= 0) migrateToHours(sh, head);
-    else if (head.indexOf('Synced') < 0) { sh.getRange(1, 1, 1, COLS.length).setValues([COLS]); formatReportsSheet(sh); }
+    else if (head.indexOf('Synced') >= 0) { sh.getRange(1, COLS.indexOf('Leaderboard') + 1).setValue('Leaderboard'); formatReportsSheet(sh); }
+    else if (head.indexOf('Leaderboard') < 0) { sh.getRange(1, 1, 1, COLS.length).setValues([COLS]); formatReportsSheet(sh); }
   }
   return sh;
 }
@@ -183,9 +189,9 @@ const COL_INFO = {
   'Status': [105, 'pending → approved or returned. Set by HR in the dashboard.'],
   'WA verified': [105, 'WhatsApp call time HR confirmed on the wheels.'],
   'Accepted lines': [170, 'Which lines HR accepted (JSON).'],
-  'Accepted': [100, 'Time HR approved. This is what the sync agent writes to the discipline sheet.'],
+  'Accepted': [100, 'Time HR approved. HR types this into the leaderboard (discipline sheet) by hand.'],
   'Reviewed at': [165, 'When HR approved or sent it back.'],
-  'Synced': [230, 'Written by the GitHub sync agent: "synced <time>", "already in sheet" or "conflict: …". Clear it to make the agent try again.']
+  'Leaderboard': [230, '"to add" = HR still has to type the Accepted hours into the leaderboard (see the Leaderboard to-do tab). "check: …" = that cell already has a different value. "added …" = done. Clear it to put the row back on the to-do list.']
 };
 
 function formatReportsSheet(sh) {
@@ -209,7 +215,7 @@ function formatReportsSheet(sh) {
   // Group colours on the header: claim (green), HR review (indigo), sync (amber)
   sh.getRange(1, col('Reported'), 1, 6).setBackground('#1A9E38');
   sh.getRange(1, col('Status'), 1, 6).setBackground('#3F46A8');
-  sh.getRange(1, col('Synced')).setBackground('#9A5B00');
+  sh.getRange(1, col('Leaderboard')).setBackground('#9A5B00');
 
   // Body formats
   sh.getRange(2, 1, maxRows - 1, lastCol).setFontFamily('Arial').setFontSize(10).setVerticalAlignment('top');
@@ -225,7 +231,7 @@ function formatReportsSheet(sh) {
     .setHelpText('Set by HR in the dashboard: pending, approved or returned.').build());
 
   // Colour rules
-  const st = body(col('Status')), sy = body(col('Synced'));
+  const st = body(col('Status')), sy = body(col('Leaderboard'));
   const rules = sh.getConditionalFormatRules().filter(r => false); // replace any older rules
   const rule = (range, text, bg, fg, exact) => (exact
     ? SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo(text)
@@ -234,10 +240,9 @@ function formatReportsSheet(sh) {
   rules.push(rule(st, 'approved', '#E8F8EC', '#0E7A25', true));
   rules.push(rule(st, 'returned', '#FFF4DE', '#9A5B00', true));
   rules.push(rule(st, 'pending', '#EEF0FF', '#4547B8', true));
-  rules.push(rule(sy, 'synced', '#E8F8EC', '#0E7A25'));
-  rules.push(rule(sy, 'already', '#E8F8EC', '#0E7A25'));
-  rules.push(rule(sy, 'conflict', '#FDECEC', '#C2343A'));
-  rules.push(rule(sy, 'skipped', '#FFF4DE', '#9A5B00'));
+  rules.push(rule(sy, 'added', '#E8F8EC', '#0E7A25'));
+  rules.push(rule(sy, 'to add', '#FFF4DE', '#9A5B00'));
+  rules.push(rule(sy, 'check', '#FDECEC', '#C2343A'));
   // Reported total that doesn't equal the sum of its lines
   const c = l => sh.getRange(2, col(l)).getA1Notation().replace(/\d+$/, '');
   rules.push(SpreadsheetApp.newConditionalFormatRule()
@@ -269,13 +274,13 @@ function howItWorksSheet(ss) {
     ['Who writes what', ''],
     ['Daily report form / HR paste', 'Adds one row per report (ID to Original message). Status starts as pending.'],
     ['HR in the dashboard', 'Sets Status (approved / returned), WA verified, Accepted lines, Accepted and Reviewed at.'],
-    ['GitHub sync agent (every 30 min)', 'Reads approved rows with an empty Synced cell, writes Accepted into the FLEXI DISCIPLINE tab, then fills Synced.'],
+    ['Leaderboard (by hand)', 'Nothing writes to the leaderboard automatically. Each approved report goes on the "Leaderboard to-do" tab with the exact tab, cell and hours. HR types it in, then presses "Mark added" in the dashboard (or it is spotted automatically once the cell has that value).'],
     ['', ''],
     ['Rules', ''],
     ['Tab and header names', 'Keep "Daily Reports" and every header exactly as they are. The dashboard and agent find columns by name.'],
-    ['Editing rows', 'Fine to sort or filter. Do not change ID. To re-sync a row, clear its Synced cell.'],
+    ['Editing rows', 'Fine to sort or filter. Do not change ID. To put a row back on the leaderboard to-do list, clear its Leaderboard cell.'],
     ['Time columns', 'Hours and minutes, e.g. 5h 27m. To type one by hand, enter 5:27 and it shows as 5h 27m.'],
-    ['Synced = conflict', 'The discipline sheet already had a different value for that person and day. Fix it there by hand, then clear Synced.'],
+    ['Leaderboard = check', 'The leaderboard cell for that person and day already has a different value. HR decides which is right and fixes it by hand.'],
     ['Screenshots', 'Saved to the Drive folder "HR Reporting Desk – WhatsApp screenshots", named by report ID.'],
     ['HR PIN', 'Apps Script → Project Settings → Script properties → HR_PIN.']
   ];
@@ -316,7 +321,7 @@ function update(id, patch) {
     const a = patch.accepted == null ? '' : n(patch.accepted);
     f.sh.getRange(f.row, c('Accepted')).setValue(toDur(a));
   }
-  if (patch.status === 'pending') f.sh.getRange(f.row, c('Synced')).setValue('');
+  if ('status' in patch) f.sh.getRange(f.row, c('Leaderboard')).setValue(patch.status === 'approved' ? 'to add' : '');
   if ('at' in patch) f.sh.getRange(f.row, c('Reviewed at')).setValue(patch.at ? "'" + patch.at : '');
   return { ok: true };
 }
@@ -383,7 +388,7 @@ function listReports() {
     claimed: num(r[6]) || 0, phone: num(r[7]) || 0, meeting: num(r[8]) || 0, zoom: num(r[9]) || 0, personal: num(r[10]) || 0, whatsapp: num(r[11]) || 0,
     note: r[12], zoomLinks: r[13], shotIds: r[14] && r[14] !== 'N/A' ? r[14].split(',').filter(String) : [], waNA: r[14] === 'N/A', raw: r[15],
     state: { status: r[16] || 'pending', waVerified: num(r[17]), acc: r[18] ? JSON.parse(r[18]) : undefined, accepted: num(r[19]), at: r[20] || null },
-    msg: msgs[r[0]] || null
+    msg: msgs[r[0]] || null, lb: r[21] || ''
   })).filter(r => !r.submittedAt || new Date(r.submittedAt).getTime() >= since);
 }
 
@@ -398,7 +403,7 @@ function sheetData(force) {
   const asDate = s => { const p = s.split('/'); return new Date(+p[2], +p[1] - 1, +p[0]); };
 
   // Discipline sheet: every "FLEXI DISCIPLINE <dates>" tab with date columns in the look-back window
-  const discipline = {}; let rosterTab = null, rosterLatest = 0;
+  const discipline = {}, lbMap = {}; let rosterTab = null, rosterLatest = 0;
   SpreadsheetApp.openById(CFG.DISCIPLINE_ID).getSheets().forEach(function (sh) {
     if (!/^\s*FLEXI DISCIPLINE\s+\d/i.test(sh.getName())) return;
     const v = sh.getDataRange().getDisplayValues(); if (!v.length) return;
@@ -407,6 +412,9 @@ function sheetData(force) {
     if (!cols.length) return;
     const latest = Math.max.apply(null, cols.map(c => asDate(c[1]).getTime()));
     if (latest > rosterLatest) { rosterLatest = latest; rosterTab = v; }
+    const rowsOf = {};
+    v.slice(1).forEach(function (r, i) { const k = key(r[0]); if (k && !(k in rowsOf)) rowsOf[k] = i + 2; });
+    cols.forEach(function (c) { if (!lbMap[c[1]]) lbMap[c[1]] = { tab: sh.getName(), gid: sh.getSheetId(), col: c[0] + 1, rows: rowsOf }; });
     v.slice(1).forEach(function (r) {
       const k = key(r[0]); if (!k) return;
       cols.forEach(function (c) { const m = toMin(r[c[0]]); if (m != null) discipline[k + '|' + c[1]] = m; });
@@ -440,7 +448,7 @@ function sheetData(force) {
 
   const data = { snapshot: Utilities.formatDate(new Date(), 'Asia/Kolkata', 'd MMM yyyy, h:mm a'), roster: roster, aliases: CFG.ALIASES,
     discipline: discipline, zoomReport: zoomReport, zoomSince: Utilities.formatDate(since, 'Asia/Kolkata', 'dd/MM/yyyy'), personal: personal, seedReports: [],
-    callyzer: readCallyzer(), contacts: readContacts() };
+    callyzer: readCallyzer(), contacts: readContacts(), lbMap: lbMap };
   try { cache.put('sheetData', JSON.stringify(data), 21600); } catch (e) { /* too big to cache — fine */ }
   return data;
 }
@@ -455,7 +463,7 @@ function durMin(s) {
 }
 
 /** Time trigger: re-read HR's sheets so the dashboard always gets a warm cache. */
-function refreshSheetData() { sheetData(true); }
+function refreshSheetData() { sheetData(true); try { leaderboardTodo(); } catch (e) { /* next run */ } }
 
 /** Installs the 10-minute refresh (safe to run again). */
 function installTriggers() {
@@ -674,3 +682,74 @@ function setCzJob(b) {
   cache.put('czJob', JSON.stringify(job), 21600);
 }
 function czJob() { return JSON.parse(CacheService.getScriptCache().get('czJob') || 'null'); }
+
+
+/* =====================================================================
+ * Leaderboard to-do — HR updates the leaderboard by hand.
+ * This script only READS the discipline sheet; it never writes to it.
+ * ===================================================================== */
+const LB_COLS = ['Report ID', 'Name', 'Date', 'Hours to type', 'Leaderboard tab', 'Cell', 'Cell has now', 'What to do', 'Open the cell'];
+const colA1 = i => { let s = ''; for (; i > 0; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + (i - 1) % 26) + s; return s; };
+const hms = m => ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + (m % 60)).slice(-2) + ':00';
+const stampNow = () => Utilities.formatDate(new Date(), 'Asia/Kolkata', 'd MMM, h:mm a');
+
+/** Approved reports not yet on the leaderboard → [{id,name,date,minutes,value,tab,cell,url,current,state,todo}].
+ *  Also refreshes the Leaderboard column and the "Leaderboard to-do" tab, and marks a row "added" once
+ *  the leaderboard cell already holds the approved hours. */
+function leaderboardTodo() {
+  const sh = reportsSheet(), last = sh.getLastRow(), ci = x => COLS.indexOf(x);
+  const items = [];
+  if (last >= 2) {
+    const rows = sh.getRange(2, 1, last - 1, COLS.length).getDisplayValues();
+    const want = rows.map((r, i) => ({ r: r, row: i + 2 })).filter(w => w.r[0] && w.r[ci('Status')] === 'approved' && !/^added/i.test(w.r[ci('Leaderboard')]));
+    if (want.length) {
+      const data = sheetData(), map = data.lbMap || {}, aliases = CFG.ALIASES || {};
+      const disc = SpreadsheetApp.openById(CFG.DISCIPLINE_ID);
+      const key = s => { const t = String(s || '').trim().toLowerCase(); return String(aliases[t] || t).split(/\s+/)[0]; };
+      want.forEach(function (w) {
+        const r = w.r, date = String(r[ci('Date')]).replace(/^'/, ''), mins = readMin(r[ci('Accepted')]) || 0;
+        const it = { id: r[0], name: r[ci('Name')], date: date, minutes: mins, value: hms(mins), row: w.row };
+        const m = map[date];
+        if (!m) { it.state = 'check'; it.todo = 'No leaderboard tab has a ' + date + ' column yet. Add the column, then this updates.'; }
+        else {
+          const prow = m.rows[key(it.name)];
+          it.tab = m.tab;
+          if (!prow) { it.state = 'check'; it.todo = '"' + it.name + '" is not a row in ' + m.tab + '. Add the person (or a name alias), then this updates.'; }
+          else {
+            it.cell = colA1(m.col) + prow;
+            it.url = 'https://docs.google.com/spreadsheets/d/' + CFG.DISCIPLINE_ID + '/edit#gid=' + m.gid + '&range=' + it.cell;
+            it.current = String(disc.getSheetByName(m.tab).getRange(prow, m.col).getDisplayValue() || '').trim();
+            const have = readMin(it.current);
+            if (it.current && have === mins) it.state = 'added';
+            else if (it.current) { it.state = 'check'; it.todo = 'The cell already has ' + it.current + '. Replace it with ' + it.value + ' only if that is right.'; }
+            else { it.state = 'to add'; it.todo = 'Type ' + it.value + ' in ' + it.cell + '.'; }
+          }
+        }
+        const label = it.state === 'added' ? 'added (found in sheet ' + stampNow() + ')' : it.state === 'check' ? 'check: ' + it.todo : 'to add';
+        if (r[ci('Leaderboard')] !== label) sh.getRange(w.row, ci('Leaderboard') + 1).setValue(label);
+        if (it.state !== 'added') items.push(it);
+      });
+    }
+  }
+  writeTodoTab(items);
+  return items;
+}
+
+function writeTodoTab(items) {
+  const t = tabOf('Leaderboard to-do', LB_COLS, '#F4B400');
+  if (t.getLastRow() > 1) t.getRange(2, 1, t.getLastRow() - 1, LB_COLS.length).clearContent();
+  if (!items.length) { t.getRange(2, 1).setValue('Nothing to add. Every approved report is on the leaderboard.'); return; }
+  const vals = items.map(it => [it.id, it.name, it.date, it.value, it.tab || '', it.cell || '', it.current || '', it.todo || '', '']);
+  t.getRange(2, 1, vals.length, LB_COLS.length).setValues(vals);
+  items.forEach(function (it, i) {
+    if (it.url) t.getRange(i + 2, LB_COLS.length).setRichTextValue(SpreadsheetApp.newRichTextValue().setText('Open ' + it.cell).setLinkUrl(it.url).build());
+  });
+  t.setColumnWidth(5, 260); t.setColumnWidth(8, 420);
+}
+
+/** HR pressed "Mark added" (or Undo) in the dashboard. */
+function leaderboardDone(id, undo) {
+  const f = findRow(id); if (!f) return { ok: false, error: 'not found' };
+  f.sh.getRange(f.row, COLS.indexOf('Leaderboard') + 1).setValue(undo ? 'to add' : 'added by HR ' + stampNow());
+  return { ok: true, items: leaderboardTodo() };
+}

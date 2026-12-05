@@ -557,6 +557,23 @@ html.hr-locked #v-verify #verifyGate{padding-top:clamp(24px,8vh,90px)}
 #sbGo.busy .sp2{display:inline-block}
 #sbGo{gap:8px}
 @media (max-width:600px){.sb-card{padding:24px 18px 20px}.sb-card h2{font-size:24px}.sb-card .cf-acts{flex-direction:column-reverse}}
+.lb{margin:0 0 16px;padding:18px 20px;border-radius:20px;border:1px solid rgba(245,176,65,.32);background:linear-gradient(180deg,rgba(245,176,65,.08),rgba(245,176,65,.03))}
+.lb-h{display:flex;align-items:flex-start;gap:14px;justify-content:space-between;flex-wrap:wrap}
+.lb-h>div>b{font:700 17px var(--display,inherit);display:flex;align-items:center;gap:10px}
+.lb-h>div>b .n{min-width:26px;height:26px;padding:0 8px;border-radius:999px;display:inline-grid;place-items:center;background:var(--warn-fg);color:#1b1200;font-size:13px}
+.lb-h p b{color:var(--ink-2)}.lb-h p{margin:4px 0 0;color:var(--ink-3);font-size:13px;max-width:70ch}
+.lb-list{display:grid;gap:10px;margin-top:14px}
+.lb-row{display:grid;grid-template-columns:minmax(140px,1.1fr) auto minmax(170px,1.6fr) auto;gap:14px;align-items:center;padding:12px 14px;border-radius:14px;background:var(--surface);border:1px solid var(--line-2)}
+.lb-row .who b{display:block;font-size:15px}.lb-row .who span{font-size:12.5px;color:var(--ink-3)}
+.lb-val{font:700 22px/1 var(--display,inherit);letter-spacing:-.01em;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.lb-val button{font:600 11.5px var(--body);padding:5px 9px;border-radius:999px;border:1px solid var(--line-2);background:var(--bg-2);color:var(--ink-2)}
+.lb-where{font-size:13px;color:var(--ink-2)}.lb-where code{font:700 13px ui-monospace,monospace;padding:2px 7px;border-radius:7px;background:var(--bg-2);color:var(--ink)}
+.lb-where small{display:block;color:var(--ink-3);margin-top:3px}.lb-row.check .lb-where small{color:var(--warn-fg)}
+.lb-act{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.lb-act a.btn{text-decoration:none;display:inline-flex;align-items:center}
+.lb-chip{display:inline-flex;align-items:center;gap:6px;font:600 12px var(--body);padding:5px 10px;border-radius:999px;border:1px solid var(--line-2);background:var(--bg-2);color:var(--warn-fg)}
+.lb-chip::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}.lb-chip.ok{color:var(--acid,#3BE36B)}
+@media (max-width:760px){.lb-row{grid-template-columns:1fr auto}.lb-where,.lb-act{grid-column:1/-1}.lb-act{justify-content:flex-start}}
 .msg-chip{display:inline-flex;align-items:center;gap:6px;font:600 12px var(--body);padding:5px 10px;border-radius:999px;background:var(--bg-2);color:var(--ink-2);border:1px solid var(--line-2)}
 .msg-chip::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
 .msg-chip.sent{color:var(--acid)}
@@ -913,6 +930,7 @@ dialog.dial-d::backdrop,dialog.paste-d::backdrop{background:var(--backdrop);back
         <div id="verifyGate" hidden></div>
         <div id="verifyBody">
           <div class="stats" id="stats"></div>
+          <div class="lb hr-only" id="lbTodo" hidden></div>
           <div class="toolbar" data-reveal>
             <div class="tabs" id="qTabs" role="tablist">
               <button role="tab" data-f="pending" aria-selected="true">To verify</button>
@@ -1182,7 +1200,7 @@ let REPORTS=[],PIN=pinStore.get(),liveOk=false,booted=false;
 function setLocked(on){document.documentElement.classList.toggle('hr-locked',!!on)}
 setLocked(LIVE);
 let lockOn=false;
-function enableLock(){setLocked(false);if(lockOn)return;startWaPoll();czPoll();lockOn=true;const lb=$('#lockBtn');lb.hidden=false;lb.addEventListener('click',()=>lockDesk('Locked'));
+function enableLock(){setLocked(false);if(lockOn)return;startWaPoll();czPoll();startLbPoll();lockOn=true;const lb=$('#lockBtn');lb.hidden=false;lb.addEventListener('click',()=>lockDesk('Locked'));
   let last=0;const touch=()=>{const n=Date.now();if(n-last>15e3){last=n;if(PIN)pinStore.set(PIN)}};
   ['pointerdown','keydown','scroll','touchstart'].forEach(ev=>addEventListener(ev,touch,{passive:true}));
   setInterval(()=>{if(PIN&&!pinStore.get())lockDesk('Locked after 30 minutes without activity')},30e3);startPoll()}
@@ -1428,6 +1446,30 @@ async function pollWa(){if(!LIVE||!PIN||!liveOk)return;try{const j=await apiGet(
   }catch(e){}}
 function startWaPoll(){clearInterval(waT);pollWa();waT=setInterval(()=>{if(document.visibilityState==='visible')pollWa()},20e3)}
 
+
+/* ---------- Leaderboard to-do: HR types approved hours into the leaderboard by hand ---------- */
+let LB=[],lbT=null;
+function lbChip(r){if(statusOf(r)!=='approved'||!LIVE)return'';const s=String(r.lb||'');
+  if(/^added/i.test(s))return'<span class="lb-chip ok">On the leaderboard</span>';
+  return `<span class="lb-chip" title="${esc(s)}">${/^check/i.test(s)?'Leaderboard: check the cell':'Add to the leaderboard'}</span>`}
+function renderLb(){const el=$('#lbTodo');if(!el)return;if(!LIVE||!LB.length){el.hidden=true;el.innerHTML='';return}el.hidden=false;
+  el.innerHTML=`<div class="lb-h"><div><b>Add to the leaderboard <span class="n">${LB.length}</span></b><p>Approved hours are not written to the leaderboard automatically. Type each value into its cell in the discipline sheet, then press <b>Mark added</b>. If the cell already shows the same value, it's ticked off on its own.</p></div></div>
+  <div class="lb-list">${LB.map(it=>`<div class="lb-row ${it.state==='check'?'check':''}">
+    <div class="who"><b>${esc(it.name)}</b><span>${esc(it.date)}</span></div>
+    <div class="lb-val">${esc(it.value.slice(0,5))}<button type="button" data-lbcopy="${esc(it.value)}" title="Copy ${esc(it.value)}">Copy</button></div>
+    <div class="lb-where">${it.cell?`Cell <code>${esc(it.cell)}</code> in ${esc(it.tab)}`:esc(it.tab||'Leaderboard')}<small>${esc(it.todo||'')}</small></div>
+    <div class="lb-act">${it.url?`<a class="btn sm ghost" href="${esc(it.url)}" target="_blank" rel="noopener">Open cell ↗</a>`:''}<button class="btn sm primary" type="button" data-lbdone="${esc(it.id)}">Mark added</button></div>
+  </div>`).join('')}</div>`}
+async function loadLb(){if(!LIVE||!PIN||!liveOk)return;try{const j=await apiGet({action:'lbTodo',pin:PIN});if(!j.ok)return;LB=j.items||[];
+  const todo=new Set(LB.map(i=>i.id));REPORTS.forEach(r=>{if(statusOf(r)==='approved'){const it=LB.find(i=>i.id===r.id);r.lb=it?(it.state==='check'?'check: '+(it.todo||''):'to add'):(r.lb&&/^added/i.test(r.lb)?r.lb:'added')}});
+  renderLb();if(!$$('dialog').some(d=>d.open))renderQueue()}catch(e){}}
+function startLbPoll(){clearInterval(lbT);loadLb();lbT=setInterval(()=>{if(document.visibilityState==='visible')loadLb()},120e3)}
+document.addEventListener('click',async e=>{
+  const c=e.target.closest('[data-lbcopy]');if(c){const v=c.dataset.lbcopy;try{await navigator.clipboard.writeText(v);toast('Copied '+v)}catch(err){const t=document.createElement('textarea');t.value=v;document.body.append(t);t.select();try{document.execCommand('copy');toast('Copied '+v)}catch(x){toast(v)}t.remove()}return}
+  const d=e.target.closest('[data-lbdone]');if(!d)return;const id=d.dataset.lbdone;d.disabled=true;d.textContent='Saving…';
+  try{const j=await apiPost({action:'lbDone',pin:PIN,id});if(!j.ok)throw 0;LB=j.items||[];const r=REPORTS.find(x=>x.id===id);if(r)r.lb='added by HR';renderLb();renderQueue();toast('Marked as added to the leaderboard')}
+  catch(err){d.disabled=false;d.textContent='Mark added';toast('Could not save. Try again.')}});
+
 /* Poll for new reports while unlocked, so a report sent from any phone shows up without a refresh. */
 let pollT=null;
 async function refreshReports(quiet){if(!LIVE||!PIN||!liveOk)return;try{const j=await apiGet({action:'reports',pin:PIN});
@@ -1470,7 +1512,7 @@ function renderQueue(){
         :(r[c.k]?`<label class="acc"><input type="checkbox" data-acc="${c.k}" data-id="${esc(r.id)}" ${(acc[c.k]??defaultAcc(c))?'checked':''} ${done?'disabled':''}>${fmtL(r[c.k])}</label>`:'<span style="color:var(--ink-3);font-size:12px">nothing to add</span>')):''}</td></tr>`).join('')}
       </table>
       ${r.raw?`<details class="rawd"><summary>Original WhatsApp message</summary><div class="raw">${esc(r.raw)}</div></details>`:''}
-      <div class="rc-foot">${done?`<span class="res ${st==='approved'?'ok':'warn'}">${st==='approved'?'Approved '+fmt(r.state.accepted)+' hrs':'Sent back'}</span>${msgChip(r)}<span class="hint">${r.state.at?new Date(r.state.at).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):''}</span><span class="sp"></span><button class="btn sm ghost del" data-del="${esc(r.id)}" title="Delete this report">Delete</button><button class="btn sm ghost" data-undo="${esc(r.id)}">Undo</button>`
+      <div class="rc-foot">${done?`<span class="res ${st==='approved'?'ok':'warn'}">${st==='approved'?'Approved '+fmt(r.state.accepted)+' hrs':'Sent back'}</span>${msgChip(r)}${lbChip(r)}<span class="hint">${r.state.at?new Date(r.state.at).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):''}</span><span class="sp"></span><button class="btn sm ghost del" data-del="${esc(r.id)}" title="Delete this report">Delete</button><button class="btn sm ghost" data-undo="${esc(r.id)}">Undo</button>`
         :`<span class="hint">${bad?"Some lines don't check out. Accept only what you can prove.":'Everything checks out.'}${r.whatsapp&&r.state.waVerified==null?" WhatsApp time isn't verified yet.":''}</span><span class="sp"></span><button class="btn sm ghost del" data-del="${esc(r.id)}" title="Delete this report">Delete</button><button class="btn sm ghost" data-return="${esc(r.id)}">Send back</button><button class="btn sm primary" data-approve="${esc(r.id)}">Approve ${fmt(accT)} hrs <span class="arr">→</span></button>`}</div>
     </article>`}).join('');
 }
@@ -1485,12 +1527,12 @@ function bindVerify(){
     if(t.dataset.dial)return openDial(t.dataset.dial);
     if(t.dataset.del){const r=allReports().find(x=>x.id===t.dataset.del);if(!r)return;
       const ok=await askConfirm({title:'Delete this report?',text:`${esc(r.name||'—')} · ${esc(r.date||'')}. The row is removed from the Daily Reports sheet and its screenshots go to Drive's bin.`,go:'Delete report'});
-      if(!ok)return;await deleteReport(r.id);renderQueue();toast('Report deleted');return}
+      if(!ok)return;await deleteReport(r.id);renderQueue();if(LIVE)loadLb();toast('Report deleted');return}
     const id=t.dataset.approve||t.dataset.return||t.dataset.undo,r=allReports().find(x=>x.id===id);
     if(t.dataset.approve){if(r.whatsapp&&r.state.waVerified==null&&!r.waNA){toast('Verify the WhatsApp time first');openDial(id);return}
-      const v=verify(r),a=acceptedMins(r,v);await saveState(id,{status:'approved',accepted:a,at:new Date().toISOString()});toast(`Approved: ${fmt(a)} hrs`)}
+      const v=verify(r),a=acceptedMins(r,v);await saveState(id,{status:'approved',accepted:a,at:new Date().toISOString()});if(LIVE){const rr=REPORTS.find(x=>x.id===id);if(rr)rr.lb='to add';loadLb();toast(`Approved ${fmt(a)} hrs. Add it to the leaderboard from the list above.`)}else toast(`Approved: ${fmt(a)} hrs`)}
     if(t.dataset.return){openSendBack(id);return}
-    if(t.dataset.undo)await saveState(id,{status:'pending',accepted:null,at:null});
+    if(t.dataset.undo){await saveState(id,{status:'pending',accepted:null,at:null});if(LIVE){const rr=REPORTS.find(x=>x.id===id);if(rr)rr.lb='';loadLb()}}
     renderQueue();
   });
 }
