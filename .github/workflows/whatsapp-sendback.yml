@@ -1,58 +1,76 @@
 name: WhatsApp send-back
 
+# Up to 3 HR numbers can send "send back" messages. Each number is its own job with its own
+# WhatsApp Web login (encrypted with ROBOT_KEY, kept in the Actions cache), and sends only the
+# messages HR assigned to it in the dashboard.
 on:
   schedule:
     - cron: "*/10 3-16 * * 1-6"   # every 10 min, 8:30 am–10:30 pm IST, Mon–Sat
   workflow_dispatch:
     inputs:
+      slot:
+        description: "Which HR number to link or run: 1, 2, 3 or all"
+        default: "all"
       link_minutes:
         description: "Minutes to wait for HR to scan the QR code in the HR desk"
         default: "8"
-
-concurrency:
-  group: whatsapp-sendback
-  cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
   send:
+    strategy:
+      fail-fast: false
+      matrix:
+        slot: [1, 2, 3]
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    concurrency:
+      group: whatsapp-sendback-${{ matrix.slot }}
+      cancel-in-progress: false
+    env:
+      WA_SLOT: ${{ matrix.slot }}
+      PICKED: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.slot == 'all' || github.event.inputs.slot == format('{0}', matrix.slot) }}
     steps:
+      - name: Skip numbers that were not asked for
+        if: env.PICKED != 'true'
+        run: echo "Number ${{ matrix.slot }} not asked for in this run"
       - uses: actions/checkout@v4
+        if: env.PICKED == 'true'
       - uses: actions/setup-python@v5
+        if: env.PICKED == 'true'
         with:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: agent/requirements.txt
-
       - run: pip install -r agent/requirements.txt
+        if: env.PICKED == 'true'
       - name: Anything to send?
         id: check
+        if: env.PICKED == 'true'
         env:
           AGENT_TOKEN: ${{ secrets.AGENT_TOKEN }}
           HR_ENDPOINT: ${{ vars.HR_ENDPOINT || secrets.HR_ENDPOINT || 'https://script.google.com/macros/s/AKfycbxZ8IskFcrCgarTiuGIg5NWQcaigBNYJKrennLs4k6XthSI9Rgv8UadhIbUAWn2nuZu/exec' }}
         run: |
           python - <<'PY'
           import os, requests
-          j = requests.get(os.environ["HR_ENDPOINT"], params={"action": "outbox", "token": os.environ["AGENT_TOKEN"]}, timeout=60).json()
+          j = requests.get(os.environ["HR_ENDPOINT"], params={"action": "outbox", "token": os.environ["AGENT_TOKEN"], "slot": os.environ["WA_SLOT"]}, timeout=60).json()
           n = len(j.get("items", [])) if j.get("ok") else 0
-          print(f"{n} message(s) queued" if j.get("ok") else "HR desk refused the robot token")
+          print(f"Number {os.environ['WA_SLOT']}: {n} message(s) queued" if j.get("ok") else "HR desk refused the robot token")
           open(os.environ["GITHUB_OUTPUT"], "a").write(f"n={n}\n")
           PY
 
-      # The HR WhatsApp login is stored only as an encrypted file (ROBOT_KEY never leaves Secrets).
-      - name: Restore the WhatsApp login
-        if: steps.check.outputs.n != '0' || github.event_name == 'workflow_dispatch'
+      # Each number's WhatsApp login is stored only as an encrypted file (ROBOT_KEY never leaves Secrets).
+      - name: Restore this number's WhatsApp login
+        if: env.PICKED == 'true' && (steps.check.outputs.n != '0' || github.event_name == 'workflow_dispatch')
         uses: actions/cache/restore@v4
         with:
           path: wa-profile.enc
-          key: wa-profile-${{ github.run_id }}
-          restore-keys: wa-profile-
+          key: wa-s${{ matrix.slot }}-${{ github.run_id }}
+          restore-keys: wa-s${{ matrix.slot }}-
       - name: Unlock the WhatsApp login
-        if: steps.check.outputs.n != '0' || github.event_name == 'workflow_dispatch'
+        if: env.PICKED == 'true' && (steps.check.outputs.n != '0' || github.event_name == 'workflow_dispatch')
         env:
           ROBOT_KEY: ${{ secrets.ROBOT_KEY }}
         run: |
@@ -63,10 +81,10 @@ jobs:
           fi
 
       - name: Install the browser
-        if: steps.check.outputs.n != '0' || github.event_name == 'workflow_dispatch'
+        if: env.PICKED == 'true' && (steps.check.outputs.n != '0' || github.event_name == 'workflow_dispatch')
         run: pip install playwright==1.49.1 && python -m playwright install --with-deps chromium
       - name: Send queued messages
-        if: steps.check.outputs.n != '0' || github.event_name == 'workflow_dispatch'
+        if: env.PICKED == 'true' && (steps.check.outputs.n != '0' || github.event_name == 'workflow_dispatch')
         env:
           AGENT_TOKEN: ${{ secrets.AGENT_TOKEN }}
           HR_ENDPOINT: ${{ vars.HR_ENDPOINT || secrets.HR_ENDPOINT || 'https://script.google.com/macros/s/AKfycbxZ8IskFcrCgarTiuGIg5NWQcaigBNYJKrennLs4k6XthSI9Rgv8UadhIbUAWn2nuZu/exec' }}
@@ -75,7 +93,7 @@ jobs:
         run: python agent/whatsapp_sender.py
 
       - name: Lock the WhatsApp login again
-        if: always()
+        if: always() && env.PICKED == 'true'
         env:
           ROBOT_KEY: ${{ secrets.ROBOT_KEY }}
         run: |
@@ -85,8 +103,8 @@ jobs:
             rm -rf wa-profile
           fi
       - name: Save the WhatsApp login
-        if: always() && hashFiles('wa-profile.enc') != ''
+        if: always() && env.PICKED == 'true' && hashFiles('wa-profile.enc') != ''
         uses: actions/cache/save@v4
         with:
           path: wa-profile.enc
-          key: wa-profile-${{ github.run_id }}
+          key: wa-s${{ matrix.slot }}-${{ github.run_id }}

@@ -16,6 +16,9 @@
  *               approve / send back.
  *  - addShots : (HR PIN) extra screenshots for a report.
  *  - removeShot: (HR PIN) take one screenshot off a report (the file goes to Drive's bin).
+ *  - myReports: (TEAM PIN + name) one sales person's own reports and only their cross-check data, read-only.
+ *  - waLink  : (HR PIN) start the WhatsApp robot for one sender number so HR can scan its QR code.
+ *  - waLabel : (HR PIN) name a sender number (e.g. "HR desk phone").
  *  - shot     : (HR PIN) one screenshot as a data URL.
  *  - roster   : team names for the report form's name picker (no PIN, names only).
  *  - czCheck  : (HR PIN) start the Callyzer Playwright robot in GitHub Actions for some dates.
@@ -32,7 +35,8 @@
  * Speed: a time trigger (installed by setup) re-reads HR's sheets every
  * 10 minutes and keeps the result cached, so the dashboard never waits on it.
  *
- * Set the PIN once: Project Settings → Script properties → HR_PIN.
+ * PINs: Project Settings → Script properties → HR_PIN (HR) and TEAM_PIN (sales team, read-only).
+ * setup() creates both if missing and prints them in the execution log.
  */
 
 const CFG = {
@@ -73,7 +77,8 @@ function doGet(e) {
     if (p.action === 'ping') return out({ ok: true });
     // Team names for the report form's name picker (names only, no hours) — open to the sales team.
     if (p.action === 'roster') return out({ ok: true, roster: (sheetData().roster || []).map(x => ({ name: x.name, designation: x.designation })) });
-    if (p.action === 'outbox') return out(agentOk(p.token) ? { ok: true, items: outboxQueued() } : { ok: false, error: 'token' });
+    if (p.action === 'outbox') return out(agentOk(p.token) ? { ok: true, items: outboxQueued(p.slot) } : { ok: false, error: 'token' });
+    if (p.action === 'myReports') return out(teamPinOk(p.tpin) ? myReports(p.name) : { ok: false, error: 'pin' });
     if (!pinOk(p.pin)) return out({ ok: false, error: 'pin' });
     if (p.action === 'waState') return out({ ok: true, wa: waState() });
     if (p.action === 'czJob') return out({ ok: true, job: czJob() });
@@ -124,6 +129,8 @@ function doPost(e) {
     if (b.action === 'czCheck') return out(triggerCallyzer(b.dates || []));
     if (b.action === 'addShots') return out(addShots(b.id, b.shots || []));
     if (b.action === 'removeShot') return out(removeShot(b.id, b.shotId));
+    if (b.action === 'waLink') return out(waLink(b.slot));
+    if (b.action === 'waLabel') return out(waLabel(b.slot, b.label));
     if (b.action === 'delete') return out(deleteReport(b.id));
     if (b.action === 'lbDone') return out(leaderboardDone(b.id, b.undo));
     if (b.action === 'reset') return out(b.confirm === 'RESET' ? resetReports() : { ok: false, error: 'confirm' });
@@ -133,6 +140,10 @@ function doPost(e) {
 }
 
 function out(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+function teamPinOk(pin) {
+  const want = PropertiesService.getScriptProperties().getProperty('TEAM_PIN');
+  return !!want && String(pin || '') === String(want);
+}
 function pinOk(pin) {
   const want = PropertiesService.getScriptProperties().getProperty('HR_PIN');
   return !!want && String(pin || '') === String(want);
@@ -494,7 +505,12 @@ function setup() {
   if (!PropertiesService.getScriptProperties().getProperty('HR_PIN')) {
     PropertiesService.getScriptProperties().setProperty('HR_PIN', String(Math.floor(1000 + Math.random() * 9000)));
   }
+  if (!PropertiesService.getScriptProperties().getProperty('TEAM_PIN')) {
+    let t; do { t = String(Math.floor(1000 + Math.random() * 9000)); } while (t === PropertiesService.getScriptProperties().getProperty('HR_PIN'));
+    PropertiesService.getScriptProperties().setProperty('TEAM_PIN', t);
+  }
   Logger.log('HR PIN: ' + PropertiesService.getScriptProperties().getProperty('HR_PIN'));
+  Logger.log('Sales team PIN (read-only reviews): ' + PropertiesService.getScriptProperties().getProperty('TEAM_PIN'));
 }
 
 
@@ -604,8 +620,12 @@ function setContact(name, number) {
 }
 
 /* ---- WhatsApp Outbox: send-back messages waiting for the robot ---- */
-const OB_COLS = ['ID', 'Created', 'Report ID', 'Name', 'To', 'Message', 'Status', 'Sent at', 'Error'];
-function outboxSheet() { return tabOf('WhatsApp Outbox', OB_COLS, '#128C7E'); }
+const OB_COLS = ['ID', 'Created', 'Report ID', 'Name', 'To', 'Message', 'Status', 'Sent at', 'Error', 'From'];
+function outboxSheet() {
+  const sh = tabOf('WhatsApp Outbox', OB_COLS, '#128C7E');
+  if (sh.getLastColumn() < OB_COLS.length) sh.getRange(1, 1, 1, OB_COLS.length).setValues([OB_COLS]).setFontWeight('bold').setBackground('#0B1410').setFontColor('#FFFFFF');
+  return sh;
+}
 const digits = s => String(s || '').replace(/\D/g, '').replace(/^0+/, '');
 function normPhone(s) { let d = digits(s); if (d.length === 10) d = '91' + d; return d; }
 function sendBack(b) {
@@ -613,19 +633,23 @@ function sendBack(b) {
   if (!b.id) return { ok: false, error: 'report missing' };
   if (to.length < 11 || to.length > 15) return { ok: false, error: 'phone' };
   if (!msg) return { ok: false, error: 'message' };
+  const from = slotOf(b.from);
   update(b.id, { status: 'returned', at: new Date().toISOString() });
   setContact(b.name, '+' + to);
   const id = 'm' + Date.now();
-  outboxSheet().appendRow([id, new Date().toISOString(), b.id, b.name || '', to, msg, 'queued', '', '']);
-  return { ok: true, msgId: id };
+  outboxSheet().appendRow([id, new Date().toISOString(), b.id, b.name || '', to, msg, 'queued', '', '', String(from)]);
+  return { ok: true, msgId: id, from: from };
 }
 function outboxRows() {
   const sh = SpreadsheetApp.getActive().getSheetByName('WhatsApp Outbox');
   if (!sh || sh.getLastRow() < 2) return { sh: sh, rows: [] };
-  return { sh: sh, rows: sh.getRange(2, 1, sh.getLastRow() - 1, OB_COLS.length).getDisplayValues() };
+  return { sh: sh, rows: sh.getRange(2, 1, sh.getLastRow() - 1, OB_COLS.length).getDisplayValues().map(r => { if (!r[9]) r[9] = '1'; return r; }) };
 }
-function outboxQueued() {
-  return outboxRows().rows.filter(r => r[0] && r[6] === 'queued').map(r => ({ id: r[0], reportId: r[2], name: r[3], to: r[4], message: r[5] }));
+/** Queued messages; with a slot, only the ones that number should send. */
+function outboxQueued(slot) {
+  const want = slot ? String(slotOf(slot)) : '';
+  return outboxRows().rows.filter(r => r[0] && r[6] === 'queued' && (!want || r[9] === want))
+    .map(r => ({ id: r[0], reportId: r[2], name: r[3], to: r[4], message: r[5], from: +r[9] }));
 }
 function outboxMark(id, status, error) {
   const o = outboxRows();
@@ -636,20 +660,49 @@ function outboxMark(id, status, error) {
   return { ok: false, error: 'not found' };
 }
 function outboxByReport() {
-  const m = {}; outboxRows().rows.forEach(r => { if (r[2]) m[r[2]] = { status: r[6], at: r[7] || r[1], error: r[8] }; }); return m;
+  const m = {}; outboxRows().rows.forEach(r => { if (r[2]) m[r[2]] = { status: r[6], at: r[7] || r[1], error: r[8], message: r[5], from: +r[9] }; }); return m;
 }
 
-/* ---- WhatsApp robot status (linked / needs QR scan) ---- */
+/* ---- WhatsApp senders: up to 3 numbers, each its own WhatsApp Web session (own QR, own login) ---- */
+const WA_SLOTS = 3;
+const slotOf = v => Math.min(WA_SLOTS, Math.max(1, parseInt(v, 10) || 1));
 function setWaState(b) {
-  const o = { state: b.state || 'unknown', at: new Date().toISOString(), qr: b.qr || '', note: b.note || '' };
-  CacheService.getScriptCache().put('waState', JSON.stringify(o), 21600);
+  const s = slotOf(b.slot), props = PropertiesService.getScriptProperties();
+  if (b.number) props.setProperty('WA_NUM_' + s, String(b.number).replace(/[^\d]/g, ''));
+  const o = { state: b.state || 'unknown', at: new Date().toISOString(), qr: b.qr || '', note: String(b.note || '').slice(0, 200) };
+  CacheService.getScriptCache().put('waState' + s, JSON.stringify(o), 21600);
 }
 function waState() {
-  const hit = CacheService.getScriptCache().get('waState');
-  const o = hit ? JSON.parse(hit) : { state: 'unknown' };
-  o.queued = outboxQueued().length;
-  if (o.qr && Date.now() - new Date(o.at).getTime() > 5 * 60e3) o.qr = '';   // QR codes expire
-  return o;
+  const cache = CacheService.getScriptCache(), props = PropertiesService.getScriptProperties(), q = outboxQueued();
+  const slots = [];
+  for (let s = 1; s <= WA_SLOTS; s++) {
+    const hit = cache.get('waState' + s);
+    const o = hit ? JSON.parse(hit) : { state: 'unknown' };
+    if (o.qr && Date.now() - new Date(o.at).getTime() > 5 * 60e3) o.qr = '';   // QR codes expire
+    o.slot = s; o.number = props.getProperty('WA_NUM_' + s) || ''; o.label = props.getProperty('WA_LABEL_' + s) || ('HR number ' + s);
+    o.queued = q.filter(m => m.from === s).length;
+    slots.push(o);
+  }
+  return { slots: slots, queued: q.length };
+}
+function waLabel(slot, label) {
+  const s = slotOf(slot), t = String(label || '').trim().slice(0, 40);
+  if (t) PropertiesService.getScriptProperties().setProperty('WA_LABEL_' + s, t); else PropertiesService.getScriptProperties().deleteProperty('WA_LABEL_' + s);
+  return { ok: true, wa: waState() };
+}
+/** Starts the WhatsApp robot for one number (GitHub Actions) and keeps it waiting for the QR scan. */
+function waLink(slot) {
+  const s = slotOf(slot), props = PropertiesService.getScriptProperties(), gh = props.getProperty('GH_TOKEN');
+  if (!gh) return { ok: false, error: 'GH_TOKEN missing' };
+  const repo = props.getProperty('GH_REPO') || 'Sarthak-B/sales-leaderboard-workflow';
+  const r = UrlFetchApp.fetch('https://api.github.com/repos/' + repo + '/actions/workflows/whatsapp-sendback.yml/dispatches', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + gh, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+    payload: JSON.stringify({ ref: 'main', inputs: { slot: String(s), link_minutes: '8' } })
+  });
+  if (r.getResponseCode() !== 204) return { ok: false, error: 'GitHub said ' + r.getResponseCode() };
+  setWaState({ slot: s, state: 'starting', note: 'Starting the WhatsApp robot. The code appears here in about a minute.' });
+  return { ok: true, wa: waState() };
 }
 
 
@@ -766,4 +819,28 @@ function leaderboardDone(id, undo) {
   const f = findRow(id); if (!f) return { ok: false, error: 'not found' };
   f.sh.getRange(f.row, COLS.indexOf('Leaderboard') + 1).setValue(undo ? 'to add' : 'added by HR ' + stampNow());
   return { ok: true, items: leaderboardTodo() };
+}
+
+
+/* =====================================================================
+ * Sales team: read-only review of their own reports
+ * ===================================================================== */
+function personKey(s) { const t = String(s || '').trim().toLowerCase(); return String((CFG.ALIASES || {})[t] || t).split(/\s+/)[0]; }
+function lev(a, b) {
+  const d = []; for (let j = 0; j <= b.length; j++) d[j] = j;
+  for (let i = 1; i <= a.length; i++) { let p = d[0]; d[0] = i; for (let j = 1; j <= b.length; j++) { const t = d[j]; d[j] = Math.min(d[j] + 1, d[j - 1] + 1, p + (a[i - 1] === b[j - 1] ? 0 : 1)); p = t; } }
+  return d[b.length];
+}
+/** Only this person's reports and the cross-check rows about them: nobody else's hours leave the sheet. */
+function myReports(name) {
+  const k = personKey(name), data = sheetData(), team = (data.roster || []).map(x => x.key);
+  if (!k || team.indexOf(k) < 0) return { ok: false, error: 'name' };
+  const reports = listReports().filter(r => personKey(r.name) === k)
+    .map(r => Object.assign({}, r, { msg: r.msg ? { status: r.msg.status, at: r.msg.at, message: r.msg.message } : null, lb: '' }));
+  const pick = (obj, ok) => { const o = {}; Object.keys(obj || {}).forEach(x => { if (ok(x.split('|')[0])) o[x] = obj[x]; }); return o; };
+  const czOk = n => n === k || (team.indexOf(n) < 0 && n.length >= 4 && lev(n, k) <= 2);   // Callyzer spelling (Sahnawaz)
+  return { ok: true, reports: reports, data: {
+    snapshot: data.snapshot, roster: (data.roster || []).filter(x => x.key === k), aliases: {},
+    discipline: pick(data.discipline, n => n === k), zoomReport: pick(data.zoomReport, n => n === k), zoomSince: data.zoomSince,
+    personal: (data.personal || []).filter(x => x.key === k), callyzer: pick(data.callyzer, czOk), contacts: {}, seedReports: [] } };
 }

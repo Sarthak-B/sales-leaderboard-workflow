@@ -44,3 +44,11 @@ class T(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_whatsapp_number_from_wid():
+    from whatsapp_sender import number_from_wid
+    assert number_from_wid('"919876543210:12@c.us"') == "919876543210"
+    assert number_from_wid("919876543210@c.us") == "919876543210"
+    assert number_from_wid("") == ""
+    assert number_from_wid("abc") == ""

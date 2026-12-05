@@ -367,6 +367,52 @@ label.fl{display:flex;flex-direction:column;gap:7px;font:700 10.5px var(--body);
 .res{display:inline-flex;align-items:center;gap:7px;font:700 11px var(--body);letter-spacing:.08em;text-transform:uppercase;border-radius:99px;padding:5px 11px;white-space:nowrap}
 .res.ok{background:rgba(48,203,75,.14);color:var(--acid)} .res.bad{background:rgba(255,107,91,.14);color:var(--coral)}
 .res.warn{background:rgba(242,180,81,.14);color:var(--amber)} .res.pend{background:rgba(184,166,246,.15);color:var(--lilac)}
+.res.hracc{background:rgba(48,203,75,.10);color:var(--acid);box-shadow:inset 0 0 0 1px rgba(48,203,75,.35)} .res.notc{background:rgba(244,240,232,.07);color:var(--ink-3);box-shadow:inset 0 0 0 1px var(--line-2)}
+.dec{display:inline-flex;gap:6px;flex-wrap:wrap}
+.dec button{font:600 12px var(--body);padding:7px 11px;border-radius:999px;border:1px solid var(--line-2);background:var(--bg-2);color:var(--ink-2);cursor:pointer;white-space:nowrap;transition:background .2s,color .2s,border-color .2s}
+.dec button:hover:not(:disabled){border-color:var(--ink-3);color:var(--ink)}
+.dec button.on.y{background:var(--acid);border-color:var(--acid);color:#06120A} .dec button.on.n{background:rgba(255,107,91,.14);border-color:rgba(255,107,91,.5);color:var(--coral)}
+.dec button:disabled{cursor:not-allowed;opacity:.55} .dec button.on:disabled{opacity:1}
+.dec .amt{display:block;font-size:11px;color:var(--ink-3);margin-top:4px}
+tr.flash td{animation:flashRow 1.2s ease} @keyframes flashRow{0%,100%{background:transparent}30%{background:rgba(184,166,246,.16)}}
+.btn.need{opacity:.55}
+.cnt{font:600 12px var(--body);white-space:nowrap} .cnt.y{color:var(--acid)} .cnt.n{color:var(--ink-3)} .cnt.w{color:var(--lilac)}
+.hr-msg{flex-basis:100%;margin-top:10px;padding:12px 14px;border-radius:14px;background:var(--bg-2);border:1px solid var(--line-2);font-size:13px;color:var(--ink-2);white-space:pre-wrap}
+.hr-msg b{display:block;color:var(--ink);margin-bottom:4px;white-space:normal}
+.team-only{display:none!important}
+html.team-mode .team-only{display:block!important}
+html.team-mode .hr-only{display:none!important}
+.pin-role{display:flex;gap:6px;padding:4px;border-radius:999px;background:var(--bg-2);border:1px solid var(--line-2);margin:2px 0 12px}
+.pin-role button{font:600 13px var(--body);padding:9px 14px;border-radius:999px;color:var(--ink-3);display:flex;flex-direction:column;align-items:center;line-height:1.15;transition:background .25s,color .25s}
+.pin-role button small{font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;opacity:.75}
+.pin-role button[aria-checked="true"]{background:var(--acid);color:#06120A}
+.pin-name{width:100%;max-width:300px;margin:0 0 4px;display:none}
+.pin-d.team .pin-name{display:block}
+.pin-name select{width:100%}
+.pin-name.need select{border-color:var(--coral);animation:pinshake .42s}
+.wa-bot.wa-panel{display:block}.wa-bot.wa-panel[hidden]{display:none}
+.sb-from-note,.sb-from button{text-transform:none;letter-spacing:normal;font-weight:500}
+html.team-mode .rc.done{opacity:1;filter:none}
+.wa-panel .wa-h{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.wa-rows{display:grid;gap:8px}
+.wa-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line)}
+.wa-row .dot{width:9px;height:9px;border-radius:50%;flex:none;background:var(--ink-3)}
+.wa-row.ready .dot{background:var(--acid);box-shadow:0 0 0 4px rgba(48,203,75,.15)}
+.wa-row.qr .dot,.wa-row.starting .dot{background:#F5A623}
+.wa-row .lbl{font-weight:700;color:var(--ink);cursor:text;border-bottom:1px dashed transparent}
+.wa-row .lbl:hover{border-bottom-color:var(--ink-3)}
+.wa-row .lbl-in{font:700 13px var(--body);padding:4px 8px;border-radius:8px;border:1px solid var(--line-2);background:var(--bg-2);color:var(--ink);width:170px}
+.wa-row .st{flex:1;min-width:160px;color:var(--ink-2)}
+.wa-row .qrimg{width:168px;height:168px;border-radius:12px;background:#fff;padding:8px;flex-basis:auto}
+.wa-row .qrw{flex-basis:100%;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.sb-from{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}
+.sb-from button{text-align:left;padding:10px 12px;border-radius:12px;border:1px solid var(--line-2);background:var(--bg-2);color:var(--ink-2);font:500 12px var(--body);display:flex;flex-direction:column;gap:3px;transition:border-color .2s,background .2s}
+.sb-from button b{font-size:13px;color:var(--ink);display:flex;align-items:center;gap:7px}
+.sb-from button b i{width:7px;height:7px;border-radius:50%;background:var(--ink-3);flex:none}
+.sb-from button.ready b i{background:var(--acid)}
+.sb-from button[aria-checked="true"]{border-color:var(--acid);background:rgba(48,203,75,.08)}
+.sb-from-note{font-size:12px;color:var(--ink-3);margin-top:6px}
+@media (max-width:600px){.sb-from{grid-template-columns:1fr}}
 .acc{display:inline-flex;align-items:center;gap:10px;cursor:pointer;user-select:none;font-size:12.5px;color:var(--ink-2);white-space:nowrap}
 .acc input{appearance:none;width:40px;height:23px;border-radius:99px;background:rgba(244,240,232,.12);position:relative;cursor:pointer;transition:background .3s;flex:none}
 .acc input::after{content:"";position:absolute;top:3px;left:3px;width:17px;height:17px;border-radius:50%;background:var(--ink);transition:transform .35s var(--ease)}
@@ -937,6 +983,10 @@ dialog.dial-d::backdrop,dialog.paste-d::backdrop{background:var(--backdrop);back
           <div><div class="eyebrow" id="greet">01 / Cross-check</div><h1 class="split" style="font-size:clamp(46px,5.6vw,88px)">Every claim, <em>checked.</em></h1></div>
           <p class="lead" data-reveal>Each line of a report is checked against the sheets you already keep: the discipline sheet, the Zoom-Report tab and the Personal Zoom/Call tab. WhatsApp time is read from the screenshots and confirmed by you on the wheels. Only what you accept counts.</p>
         </div>
+        <div class="head team-only">
+          <div><div class="eyebrow" id="teamGreet">Your reviews</div><h1 style="font-size:clamp(42px,5vw,80px)">Your reports, <em>as HR sees them.</em></h1></div>
+          <p class="lead">Every line you reported is checked against Callyzer and the Zoom and discipline sheets. Here you can see what HR verified, what didn't match, and what HR counted. Read-only: to change a report, send a new one.</p>
+        </div>
         <div id="verifyGate" hidden></div>
         <div id="verifyBody">
           <div class="stats" id="stats"></div>
@@ -949,14 +999,14 @@ dialog.dial-d::backdrop,dialog.paste-d::backdrop{background:var(--backdrop);back
               <button role="tab" data-f="all" aria-selected="false">All</button>
             </div>
             <div class="sp"></div>
-            <span class="crumb dp-lab">Who reported on</span>
-            <button type="button" class="date-pill" id="dayBtn" aria-label="Pick the day"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span id="dayLbl">Today</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg><input type="date" id="dayPick" tabindex="-1" aria-hidden="true"></button>
+            <span class="crumb dp-lab hr-only">Who reported on</span>
+            <button type="button" class="date-pill hr-only" id="dayBtn" aria-label="Pick the day"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span id="dayLbl">Today</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg><input type="date" id="dayPick" tabindex="-1" aria-hidden="true"></button>
           </div>
-          <div class="card" id="missingCard" data-reveal style="margin-bottom:16px"></div>
-          <div class="cz-bar" id="czBar" hidden></div>
-          <div class="wa-bot" id="waBot" hidden></div>
+          <div class="card hr-only" id="missingCard" data-reveal style="margin-bottom:16px"></div>
+          <div class="cz-bar hr-only" id="czBar" hidden></div>
+          <div class="wa-bot wa-panel hr-only" id="waBot" hidden></div>
           <div class="q" id="queue"></div>
-          <div class="danger-zone" id="dangerZone"><div><b>Start fresh</b><span>Delete every report, its screenshots and this device's saved desk data. Your discipline, Zoom and leaderboard sheets are not touched.</span></div><button class="btn sm ghost del" type="button" id="resetBtn">Reset desk</button></div>
+          <div class="danger-zone hr-only" id="dangerZone"><div><b>Start fresh</b><span>Delete every report, its screenshots and this device's saved desk data. Your discipline, Zoom and leaderboard sheets are not touched.</span></div><button class="btn sm ghost del" type="button" id="resetBtn">Reset desk</button></div>
         </div>
       </section>
 
@@ -1036,14 +1086,19 @@ dialog.dial-d::backdrop,dialog.paste-d::backdrop{background:var(--backdrop);back
 <dialog class="pin-d" id="pinD" aria-label="Enter the HR PIN">
   <form id="pinForm" class="pin-card" autocomplete="off">
     <div class="pin-lock" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path class="shackle" d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
-    <div class="eyebrow" style="justify-content:center">HR only</div>
-    <h2>Enter the <em>HR PIN</em></h2>
+    <div class="eyebrow" style="justify-content:center" id="pinEyebrow">HR only</div>
+    <h2 id="pinTitle">Enter the <em>HR PIN</em></h2>
     <p class="pin-sub" id="pinSub">Unlocks the verify desk on this device until the tab is closed.</p>
+    <label class="pin-name" id="pinName"><select class="in" id="pinWho" aria-label="Your name"><option value="">Choose your name</option></select></label>
     <div class="pin-boxes" id="pinBoxes">
       <input inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="PIN digit 1" autocomplete="one-time-code">
       <input inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="PIN digit 2">
       <input inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="PIN digit 3">
       <input inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="PIN digit 4">
+    </div>
+    <div class="pin-role" id="pinRole" role="radiogroup" aria-label="Sign in as">
+      <button type="button" role="radio" aria-checked="true" data-role="hr">Verify reports<small>HR</small></button>
+      <button type="button" role="radio" aria-checked="false" data-role="team">My reviews<small>Sales team</small></button>
     </div>
     <button class="btn primary pin-go" id="pinGo" type="submit"><span class="pg-ic" aria-hidden="true"></span><span class="pg-t">Unlock</span></button>
     <button class="pin-x" type="button" data-close aria-label="Close">✕</button>
@@ -1063,7 +1118,8 @@ dialog.dial-d::backdrop,dialog.paste-d::backdrop{background:var(--backdrop);back
     <button class="pin-x" type="button" data-close aria-label="Close">✕</button>
     <div class="eyebrow">Send back</div>
     <h2>Message <em id="sbWho">them</em> on WhatsApp</h2>
-    <p class="pin-sub" style="max-width:none;text-align:left">Written from what didn't check out. Edit it if you like. The WhatsApp robot sends it from the HR number.</p>
+    <p class="pin-sub" style="max-width:none;text-align:left">Written from what didn't check out. Edit it if you like. The WhatsApp robot sends it from the HR number you pick.</p>
+    <div class="fl" id="sbFromWrap">Send from<div class="sb-from" id="sbFrom" role="radiogroup" aria-label="Send from"></div><div class="sb-from-note" id="sbFromNote"></div></div>
     <label class="fl">WhatsApp number<input class="in" id="sbTo" inputmode="tel" placeholder="+91 98765 43210" autocomplete="off"></label>
     <div class="fl">Quick reasons<div class="sb-chips" id="sbChips"></div></div>
     <label class="fl">Message<textarea class="in" id="sbMsg" rows="9"></textarea></label>
@@ -1217,7 +1273,11 @@ const PINKEY='hr3.pin',PIN_IDLE=30*60e3;
 const pinStore={get(){try{const o=JSON.parse(sessionStorage.getItem(PINKEY)||'null');if(o&&o.p&&Date.now()-o.t<PIN_IDLE)return o.p;sessionStorage.removeItem(PINKEY)}catch(e){}return ''},
   set(p){try{p?sessionStorage.setItem(PINKEY,JSON.stringify({p,t:Date.now()})):sessionStorage.removeItem(PINKEY)}catch(e){}}};
 try{localStorage.removeItem(PINKEY)}catch(e){}
-let REPORTS=[],PIN=pinStore.get(),liveOk=false,booted=false;
+/* Sales team (read-only): the team PIN + their own name, same 30-minute rule. */
+const TEAMKEY='hr3.team';
+const teamStore={get(){try{const o=JSON.parse(sessionStorage.getItem(TEAMKEY)||'null');if(o&&o.p&&o.n&&Date.now()-o.t<PIN_IDLE)return{pin:o.p,name:o.n};sessionStorage.removeItem(TEAMKEY)}catch(e){}return null},
+  set(t){try{t?sessionStorage.setItem(TEAMKEY,JSON.stringify({p:t.pin,n:t.name,t:Date.now()})):sessionStorage.removeItem(TEAMKEY)}catch(e){}}};
+let REPORTS=[],PIN=pinStore.get(),TEAM=PIN?null:teamStore.get(),liveOk=false,booted=false;
 function setLocked(on){document.documentElement.classList.toggle('hr-locked',!!on)}
 setLocked(LIVE);
 let lockOn=false;
@@ -1235,6 +1295,27 @@ async function loadLive(){
     REPORTS=j.reports||[];if(j.data)DATA={...DATA,...j.data};liveOk=true;return 'ok';
   }catch(e){liveOk=false;return 'down'}
 }
+async function loadTeam(t){
+  t=t||TEAM;if(!t)return'pin';
+  try{const j=await apiGet({action:'myReports',tpin:t.pin,name:t.name});
+    if(!j.ok)return j.error==='name'?'name':j.error==='pin'?'pin':'down';
+    REPORTS=j.reports||[];DATA={...DATA,...(j.data||{})};liveOk=true;return'ok'}catch(e){liveOk=false;return'down'}}
+let teamOn=false;
+function enterTeam(){
+  document.documentElement.classList.add('team-mode');setLocked(false);
+  const first=String(TEAM.name).split(' ')[0];$('#teamGreet').textContent=`Hi ${first} · read-only`;
+  $('#v-verify').dataset.title='My reviews';if(current==='verify')$('#crumb').textContent='My reviews';
+  $$('#sidenav a[data-view=verify],#mnav a[data-view=verify]').forEach(a=>{const n=[...a.childNodes].find(x=>x.nodeType===3&&x.textContent.trim());if(n)n.textContent='My reviews'});
+  const tl={pending:'Waiting for HR',approved:'Approved',returned:'Sent back',all:'All'};$$('#qTabs button').forEach(b=>b.textContent=tl[b.dataset.f]||b.textContent);
+  qFilter='all';$$('#qTabs button').forEach(x=>x.setAttribute('aria-selected',x.dataset.f==='all'));
+  showVerify();
+  if(teamOn)return;teamOn=true;
+  const lb=$('#lockBtn');lb.hidden=false;lb.querySelector('span').textContent='Sign out';lb.title='Sign out';lb.setAttribute('aria-label','Sign out');
+  lb.addEventListener('click',()=>{teamStore.set(null);try{sessionStorage.setItem('hr3.lockmsg','Signed out')}catch(e){}location.reload()});
+  let last=0;const touch=()=>{const n=Date.now();if(n-last>15e3){last=n;if(TEAM)teamStore.set(TEAM)}};
+  ['pointerdown','keydown','scroll','touchstart'].forEach(ev=>addEventListener(ev,touch,{passive:true}));
+  setInterval(()=>{if(TEAM&&!teamStore.get()){try{sessionStorage.setItem('hr3.lockmsg','Signed out after 30 minutes without activity')}catch(e){}location.reload()}},30e3);
+  setInterval(async()=>{if(document.visibilityState!=='visible'||$$('dialog').some(d=>d.open))return;if(await loadTeam()==='ok')renderQueue()},60e3)}
 function seed(){return(DATA.seedReports||[]).map(s=>({...parseReport(s.raw),id:s.id,source:s.source,submittedAt:s.submittedAt,shots:[]}))}
 function allReports(){
   if(LIVE)return REPORTS.map(r=>({...r,state:r.state||{}}));
@@ -1300,7 +1381,7 @@ function verify(r){
   /* Focus hours: Callyzer working hours between 9:45 AM and 2:00 PM, must reach 2h 30m */
   if(cz&&cz.focus!=null){const short=150-cz.focus;
     C.push({f:'Focus hours',fk:'focus',claim:'9:45 AM – 2 PM',src:`Callyzer working hours in that window: <b>${fmtL(cz.focus)}</b>${short>0?` · <b>${fmtL(short)} short</b> of 2h 30m`:''}<small>${short>0?'Incomplete focus hours: gets a marking':'Focus hours complete (2h 30m or more)'}</small>`,res:short>0?'bad':'ok'})}
-  else if(!cz&&czDay)C.push({f:'Focus hours',fk:'focus',claim:'9:45 AM – 2 PM',src:'<b>Not found in Callyzer</b> on this day, so 0m of working hours<small>Needs 2h 30m between 9:45 AM and 2 PM. If they use another name in Callyzer, tell me and I\'ll link it</small>',res:'bad'});
+  else if(!cz&&czDay)C.push({f:'Focus hours',fk:'focus',claim:'9:45 AM – 2 PM',src:`<b>Not found in Callyzer</b> on this day, so 0m of working hours<small>Needs 2h 30m between 9:45 AM and 2 PM. ${TEAM?'If you use a different name in Callyzer, tell HR':'If they use another name in Callyzer, add it to the name aliases'}</small>`,res:'bad'});
   else C.push({f:'Focus hours',fk:'focus',claim:'9:45 AM – 2 PM',src:cz?'Not read yet<small>Press Check again to read focus hours</small>':'Not checked in Callyzer yet<small>Needs 2h 30m of Callyzer working hours between 9:45 AM and 2 PM</small>',res:'pend'});
   C.push({f:'Meeting',k:'meeting',claim:fmtL(r.meeting),src:'No meeting log in the sheets<small>HR confirms</small>',res:r.meeting?'pend':'ok'});
   const zr=key&&DATA.zoomReport&&DATA.zoomReport[`${key}|${date}`],pzZ=(DATA.personal||[]).filter(p=>p.key===key&&p.date===date),pzMin=pzZ.reduce((a,p)=>a+p.min,0);
@@ -1319,9 +1400,13 @@ function verify(r){
   C.push({f:'WhatsApp calls',k:'whatsapp',claim:fmtL(r.whatsapp),src:waV!=null?`HR verified <b>${fmtL(waV)}</b> from ${n} screenshot${n===1?'':'s'}`:(r.whatsapp?(r.waNA&&!n?`<b>Screenshots marked N/A</b><small>No proof attached. Counts only if you set the time on the dial</small>`:`${n?n+' screenshot'+(n>1?'s':'')+' to check':'<b>No screenshots attached</b>'}<small>Open the dial to read and verify them</small>`):'None claimed')+(cz&&cz.waTalk?`<small>Callyzer WhatsApp talk: <b>${fmtL(cz.waTalk)}</b> (${cz.waCalls} call${cz.waCalls===1?'':'s'})</small>`:''),res:!r.whatsapp?'ok':waV!=null?(waV>=r.whatsapp?'ok':'warn'):'pend',wa:true});
   return{who,C,sumParts};
 }
-const defaultAcc=c=>c.k==='whatsapp'?true:c.k==='phone'?(c.res==='ok'||c.res==='warn'):(c.res==='ok'||c.res==='pend'||c.res==='warn');  // phone counts only once Callyzer backs it
+/* What counts by default: proven lines yes, contradicted lines no, unproven lines only once HR decides. */
+const defaultAcc=c=>c.k==='whatsapp'?true:(c.res==='ok'||c.res==='warn');
+const decidable=(r,c)=>c.k&&c.k!=='whatsapp'&&c.res==='pend'&&(r[c.k]||0)>0;
+function lineRes(r,c){if(decidable(r,c)){const a=(r.state.acc||{})[c.k];if(a===true)return'hracc';if(a===false)return'notc'}return c.res}
+function needDecision(r,v){const acc=r.state.acc||{};return v.C.filter(c=>decidable(r,c)&&acc[c.k]===undefined)}
 function acceptedMins(r,v){const acc=r.state.acc||{};let t=0;v.C.filter(c=>c.k).forEach(c=>{if(!(acc[c.k]??defaultAcc(c)))return;t+=c.k==='whatsapp'?(r.state.waVerified??0):(r[c.k]||0)});return t}
-const RES={ok:['ok','✓ Verified'],bad:['bad','✕ Mismatch'],warn:['warn','! Check'],pend:['pend','HR to confirm']};
+const RES={ok:['ok','✓ Verified'],bad:['bad','✕ Mismatch'],warn:['warn','! Check'],pend:['pend','HR to confirm'],hracc:['hracc','✓ HR accepted'],notc:['notc','Not counted']};
 
 /* =========================================================
    Verify view
@@ -1335,8 +1420,8 @@ function renderGate(kind){if(LIVE&&kind!=='loading')setLocked(true);
   $('#vqCount').textContent='·';$('#vqCountM').style.display='none';
   $('#verifyBody').hidden=true;const G=$('#verifyGate');G.hidden=false;
   G.innerHTML=kind==='loading'?`<div class="v-loading" aria-live="polite"><div class="row"><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div></div><div class="skel big"></div><div class="skel big"></div><p>Loading reports from the sheet…</p></div>`:kind==='down'?`<div class="card gate"><div class="eyebrow" style="justify-content:center">Connection</div><h3>Can't reach the Reports sheet</h3><p>The Apps Script endpoint didn't answer. Check that it's deployed for "Anyone", then refresh.</p><div class="actions" style="justify-content:center;margin-top:18px"><button class="btn primary" onclick="location.reload()">Try again</button></div></div>`
-  :`<div class="card gate"><div class="eyebrow" style="justify-content:center">HR only</div><h3>The HR desk is locked</h3><p>Reports are stored in the Daily Reports sheet. Enter the HR PIN to see and verify them. Sales can submit reports without it.</p><div class="actions" style="justify-content:center;margin-top:18px"><button class="btn primary" type="button" id="gateUnlock">Enter PIN <span class="arr">→</span></button></div></div>`;
-  const b=$('#gateUnlock');if(b)b.addEventListener('click',openPin);
+  :`<div class="card gate"><div class="eyebrow" style="justify-content:center">HR only</div><h3>The HR desk is locked</h3><p>Reports are stored in the Daily Reports sheet. HR enters the HR PIN to verify them. Sales team: see HR's review of your own reports with the team PIN.</p><div class="actions" style="justify-content:center;margin-top:18px;flex-wrap:wrap"><button class="btn primary" type="button" id="gateUnlock">Enter HR PIN <span class="arr">→</span></button><button class="btn ghost" type="button" id="gateTeam">Sales team: my reviews</button></div></div>`;
+  const b=$('#gateUnlock');if(b)b.addEventListener('click',()=>openPin('hr'));const bt=$('#gateTeam');if(bt)bt.addEventListener('click',()=>openPin('team'));
 }
 function showVerify(){$('#verifyGate').hidden=true;$('#verifyGate').innerHTML='';$('#verifyBody').hidden=false;renderQueue()}
 
@@ -1344,12 +1429,26 @@ function showVerify(){$('#verifyGate').hidden=true;$('#verifyGate').innerHTML=''
 const pinD=$('#pinD'),pinIns=[...document.querySelectorAll('#pinBoxes input')],pinGo=$('#pinGo');
 let pinAuto=false;
 function pinVal(){return pinIns.map(i=>i.value).join('')}
-function pinReset(){pinIns.forEach(i=>{i.value='';i.classList.remove('f')});pinD.classList.remove('bad','ok');pinGo.classList.remove('busy','done');pinGo.querySelector('.pg-t').textContent='Unlock';$('#pinSub').classList.remove('err');$('#pinSub').textContent='Unlocks the verify desk on this device until the tab is closed.'}
-function openPin(){if(pinD.open)return;pinReset();pinD.showModal();requestAnimationFrame(()=>pinD.classList.add('in'));try{history.pushState({v:current,dlg:1},'')}catch(e){}setTimeout(()=>pinIns[0].focus(),60)}
+let pinRoleV='hr';
+const PSUB=()=>pinRoleV==='team'?'Pick your name and enter the sales team PIN. You can only look, not change anything.':'Unlocks the verify desk on this device until the tab is closed.';
+const PGO=()=>pinRoleV==='team'?'See my reviews':'Unlock';
+function fillWho(){const sel=$('#pinWho');let cur=sel.value;if(!cur){try{cur=localStorage.getItem('hr3.myname')||''}catch(e){}}
+  sel.innerHTML='<option value="">Choose your name</option>'+teamNames().map(n=>`<option>${esc(n)}</option>`).join('');if(cur&&teamNames().includes(cur))sel.value=cur}
+function setPinRole(r,keepMsg){pinRoleV=r;pinD.classList.toggle('team',r==='team');$$('#pinRole button').forEach(b=>b.setAttribute('aria-checked',String(b.dataset.role===r)));
+  $('#pinEyebrow').textContent=r==='team'?'Sales team · read-only':'HR only';$('#pinTitle').innerHTML=r==='team'?'See your <em>reviews</em>':'Enter the <em>HR PIN</em>';
+  pinD.setAttribute('aria-label',r==='team'?'Sales team sign in':'Enter the HR PIN');
+  if(!keepMsg){$('#pinSub').classList.remove('err');$('#pinSub').textContent=PSUB()}
+  if(!pinGo.classList.contains('busy'))pinGo.querySelector('.pg-t').textContent=PGO();
+  $('#pinName').classList.remove('need');if(r==='team')fillWho()}
+function pinReset(){pinIns.forEach(i=>{i.value='';i.classList.remove('f')});pinD.classList.remove('bad','ok');pinGo.classList.remove('busy','done');pinGo.querySelector('.pg-t').textContent=PGO();$('#pinSub').classList.remove('err');$('#pinSub').textContent=PSUB()}
+function openPin(role){if(pinD.open)return;setPinRole(role==='team'?'team':'hr');pinReset();pinD.showModal();requestAnimationFrame(()=>pinD.classList.add('in'));try{history.pushState({v:current,dlg:1},'')}catch(e){}setTimeout(()=>(pinRoleV==='team'&&!$('#pinWho').value?$('#pinWho'):pinIns[0]).focus(),60)}
+$('#pinRole').addEventListener('click',e=>{const b=e.target.closest('[data-role]');if(!b||b.dataset.role===pinRoleV)return;setPinRole(b.dataset.role);pinReset();try{tick()}catch(x){}
+  setTimeout(()=>(pinRoleV==='team'&&!$('#pinWho').value?$('#pinWho'):pinIns[0]).focus(),40)});
+$('#pinWho').addEventListener('change',()=>{$('#pinName').classList.remove('need');if(pinVal().length===pinIns.length)pinForm.requestSubmit();else{const nx=pinIns.findIndex(x=>!x.value);pinIns[nx<0?0:nx].focus()}});
 pinIns.forEach((inp,i)=>{
   inp.addEventListener('input',()=>{const d=inp.value.replace(/\D/g,'');
     if(d.length>1){d.split('').slice(0,pinIns.length-i).forEach((c,j)=>{pinIns[i+j].value=c;pinIns[i+j].classList.add('f')})}else inp.value=d;
-    inp.classList.toggle('f',!!inp.value);if(pinD.classList.contains('bad')){pinD.classList.remove('bad');$('#pinSub').classList.remove('err');$('#pinSub').textContent='Unlocks the verify desk on this device until the tab is closed.'}try{tick()}catch(e){}
+    inp.classList.toggle('f',!!inp.value);if(pinD.classList.contains('bad')){pinD.classList.remove('bad');$('#pinSub').classList.remove('err');$('#pinSub').textContent=PSUB()}try{tick()}catch(e){}
     const nx=pinIns.findIndex(x=>!x.value);if(nx>=0&&inp.value)pinIns[nx].focus();
     if(pinVal().length===pinIns.length)pinForm.requestSubmit()});
   inp.addEventListener('keydown',e=>{if(e.key==='Backspace'&&!inp.value&&i>0){pinIns[i-1].value='';pinIns[i-1].classList.remove('f');pinIns[i-1].focus();e.preventDefault()}
@@ -1357,16 +1456,25 @@ pinIns.forEach((inp,i)=>{
   inp.addEventListener('focus',()=>inp.select());
 });
 const pinForm=$('#pinForm');
+function pinFail(msg){pinGo.classList.remove('busy');pinGo.querySelector('.pg-t').textContent=PGO();pinD.classList.remove('bad');void pinD.offsetWidth;pinD.classList.add('bad');try{navigator.vibrate&&navigator.vibrate([30,40,30])}catch(e){}
+  $('#pinSub').classList.add('err');$('#pinSub').textContent=msg;pinIns.forEach(i=>{i.value='';i.classList.remove('f')});setTimeout(()=>pinIns[0].focus(),50)}
+function pinOkAnim(after){pinGo.classList.remove('busy');pinGo.classList.add('done');pinGo.querySelector('.pg-t').textContent=pinRoleV==='team'?'Welcome':'Unlocked';pinD.classList.add('ok');try{tick()}catch(e){}setTimeout(()=>{closeDlg(pinD);after()},650)}
 pinForm.addEventListener('submit',async e=>{e.preventDefault();const v=pinVal();if(v.length<pinIns.length||pinGo.classList.contains('busy'))return;
+  if(pinRoleV==='team'){const name=$('#pinWho').value;
+    if(!name){$('#pinName').classList.remove('need');void $('#pinName').offsetWidth;$('#pinName').classList.add('need');$('#pinSub').classList.add('err');$('#pinSub').textContent='Choose your name first.';$('#pinWho').focus();return}
+    pinGo.classList.add('busy');pinGo.querySelector('.pg-t').textContent='Checking…';$('#pinSub').classList.remove('err');
+    const t={pin:v,name},st=await loadTeam(t);
+    if(st==='ok'){TEAM=t;teamStore.set(t);try{localStorage.setItem('hr3.myname',name)}catch(x){}pinOkAnim(()=>{enterTeam();toast(`Showing ${name.split(' ')[0]}'s reports`)});return}
+    return pinFail(st==='pin'?'Wrong team PIN. Ask HR for it.':st==='name'?"That name isn't on the team list. Ask HR.":"Couldn't reach the sheet. Check the connection.")}
   pinGo.classList.add('busy');pinGo.querySelector('.pg-t').textContent='Checking…';$('#pinSub').classList.remove('err');
   PIN=v;const st=await loadLive();   // one request: checks the PIN and brings the reports
-  const j=st==='ok'?{ok:true}:{ok:false,error:st==='pin'?'pin':'down'};
-  if(j.ok){pinStore.set(PIN);pinGo.classList.remove('busy');pinGo.classList.add('done');pinGo.querySelector('.pg-t').textContent='Unlocked';pinD.classList.add('ok');try{tick()}catch(e){}
-    setTimeout(()=>{closeDlg(pinD);enableLock();showVerify();fillNames();toast('HR desk unlocked')},650);return}
+  if(st==='ok'){pinStore.set(PIN);pinOkAnim(()=>{enableLock();showVerify();fillNames();toast('HR desk unlocked')});return}
   PIN='';
-  pinGo.classList.remove('busy');pinGo.querySelector('.pg-t').textContent='Unlock';pinD.classList.remove('bad');void pinD.offsetWidth;pinD.classList.add('bad');try{navigator.vibrate&&navigator.vibrate([30,40,30])}catch(e){}
-  $('#pinSub').classList.add('err');$('#pinSub').textContent=j&&j.error==='pin'?'Wrong PIN. Try again.':"Couldn't reach the sheet. Check the connection.";
-  pinIns.forEach(i=>{i.value='';i.classList.remove('f')});setTimeout(()=>pinIns[0].focus(),50)});
+  if(st==='pin'){   // maybe they typed the sales team PIN in HR mode
+    let j=null;try{j=await apiGet({action:'myReports',tpin:v,name:''})}catch(x){}
+    if(j&&j.error==='name'){setPinRole('team',true);pinGo.classList.remove('busy');pinGo.querySelector('.pg-t').textContent=PGO();
+      $('#pinSub').classList.remove('err');$('#pinSub').textContent="That's the sales team PIN. Choose your name to see your reviews.";$('#pinWho').focus();return}}
+  pinFail(st==='pin'?'Wrong PIN. Try again.':"Couldn't reach the sheet. Check the connection.")});
 async function unlockDesk(){renderGate('loading');const st=await loadLive();
   if(st==='ok'){enableLock();showVerify();toast('HR desk unlocked')}else renderGate(st)}
 /* ---------- Confirm dialog, delete one report, reset the desk ---------- */
@@ -1398,10 +1506,12 @@ $('#resetBtn').addEventListener('click',async()=>{const n=allReports().length;
 /* ---------- Send back on WhatsApp ---------- */
 const SB_REASONS=['Minutes not visible in your screenshot','Call recordings not uploaded','There was no meeting that day','The date is not correct','Follow-ups don\'t count in working hours','Please send screenshots of your WhatsApp calls'];
 const plain=h=>String(h||'').replace(/<small>/g,' (').replace(/<\/small>/g,')').replace(/<[^>]+>/g,'').replace(/\s+/g,' ').replace(/\(\s*\)/g,'').trim();
-function msgChip(r){const m=r.msg;if(!m)return'';const t={queued:'WhatsApp queued',sent:'WhatsApp sent',failed:'WhatsApp failed'}[m.status]||('WhatsApp '+m.status);
+function msgChip(r){const m=r.msg;if(!m)return'';const fs=m.from&&WA&&WA.slots?WA.slots.find(x=>x.slot===m.from):null;
+  const t=({queued:'WhatsApp queued',sent:'WhatsApp sent',failed:'WhatsApp failed'}[m.status]||('WhatsApp '+m.status))+(fs?' · '+waName(fs):'');
   return `<span class="msg-chip ${esc(m.status)}" title="${esc(m.error||'')}">${t}</span>`}
 function buildMsg(r,v){const first=String(r.name||'').split(' ')[0]||'there';
-  const lines=v.C.filter(c=>c.res==='bad'||c.res==='warn').map(c=>{
+  const lines=v.C.filter(c=>c.res==='bad'||c.res==='warn'||lineRes(r,c)==='notc'||(decidable(r,c)&&(r.state.acc||{})[c.k]===undefined)).map(c=>{
+    if(decidable(r,c))return `• ${c.f}: you reported ${c.claim}, but there's no record of it. Please send proof.`;
     if(c.fk==='focus'){const cz=czFor(keyOf(r.name),r.date);if(cz&&cz.focus!=null)return `• Focus hours: Callyzer shows ${fmtL(cz.focus)} of working time between 9:45 AM and 2 PM. It needs to be at least 2h 30m.`;return null}
     if(c.k==='phone'){const cz=czFor(keyOf(r.name),r.date);if(cz&&cz.talk!=null)return `• Phone: you reported ${fmtL(r.phone)}, but Callyzer shows ${fmtL(cz.talk)} of talk time.`}
     return `• ${c.f}: you reported ${c.claim}. ${plain(c.src)}.`.replace(/\.\.$/,'.')});
@@ -1412,10 +1522,20 @@ function openSendBack(id){const r=allReports().find(x=>x.id===id);if(!r)return;s
   $('#sbWho').textContent=String(r.name||'them').split(' ')[0];
   $('#sbTo').value=((DATA.contacts||{})[String(r.name||'').trim().toLowerCase()]||'');
   $('#sbMsg').value=buildMsg(r,v);
+  renderFrom();
   $('#sbChips').innerHTML=SB_REASONS.map(t=>`<button type="button" data-r="${esc(t)}">${esc(t)}</button>`).join('');
   const go=$('#sbGo');go.classList.remove('busy');go.querySelector('.pg-t').textContent=LIVE?'Send on WhatsApp':'Mark as sent back';
   const d=$('#sbD');d.showModal();requestAnimationFrame(()=>d.classList.add('in'));try{history.pushState({v:current,dlg:1},'')}catch(e){}
   setTimeout(()=>($('#sbTo').value?$('#sbMsg'):$('#sbTo')).focus(),60)}
+let sbFrom=null;
+function renderFrom(){const w=$('#sbFromWrap');if(!LIVE||!WA||!WA.slots){w.hidden=true;sbFrom=null;return}w.hidden=false;
+  let pref=null;try{pref=+localStorage.getItem('hr3.wafrom')||null}catch(e){}
+  const ready=WA.slots.filter(x=>x.state==='ready');
+  if(!sbFrom)sbFrom=(pref&&WA.slots.some(x=>x.slot===pref)?pref:null)||(ready[0]&&ready[0].slot)||1;
+  $('#sbFrom').innerHTML=WA.slots.map(x=>`<button type="button" role="radio" aria-checked="${x.slot===sbFrom}" class="${x.state==='ready'?'ready':''}" data-from="${x.slot}"><b><i></i>${esc(waName(x))}</b><span>${x.state==='ready'?(x.number?esc(waNum(x.number)):'Linked'):'Not linked yet'}</span></button>`).join('');
+  const sel=WA.slots.find(x=>x.slot===sbFrom);
+  $('#sbFromNote').textContent=sel&&sel.state==='ready'?'Sent within about 10 minutes.':'This number isn\'t linked yet: the message waits and goes out once it is (Link this number on the desk).'}
+$('#sbFrom').addEventListener('click',e=>{const b=e.target.closest('[data-from]');if(!b)return;sbFrom=+b.dataset.from;try{localStorage.setItem('hr3.wafrom',sbFrom)}catch(x){}renderFrom();try{tick()}catch(x){}});
 function keyOf(n){return String(n||'').trim().toLowerCase().split(/\s+/)[0]}
 /* Callyzer row for a person/day. Callyzer sometimes spells a name differently (Sahnawaz vs Shahnawaz):
    allow a near match (1–2 letters) only when that Callyzer name is not itself someone on the team. */
@@ -1434,18 +1554,19 @@ $('#sbForm').addEventListener('submit',async e=>{e.preventDefault();const id=sbI
   if(dg.length<10){toast('Add their WhatsApp number');$('#sbTo').focus();return}
   if(!msg){toast('Write a message');return}
   const go=$('#sbGo');go.classList.add('busy');go.querySelector('.pg-t').textContent='Queuing…';
-  let j=null;try{j=await apiPost({action:'sendBack',pin:PIN,id,name:r.name,to,message:msg})}catch(err){}
+  let j=null;try{j=await apiPost({action:'sendBack',pin:PIN,id,name:r.name,to,message:msg,from:sbFrom||1})}catch(err){}
   go.classList.remove('busy');go.querySelector('.pg-t').textContent='Send on WhatsApp';
   if(!j||!j.ok){toast(j&&j.error==='phone'?'That number does not look right':'Could not queue the message');return}
-  const rr=REPORTS.find(x=>x.id===id);if(rr){rr.state={...rr.state,status:'returned',at:new Date().toISOString()};rr.msg={status:'queued'}}
+  const rr=REPORTS.find(x=>x.id===id);if(rr){rr.state={...rr.state,status:'returned',at:new Date().toISOString()};rr.msg={status:'queued',from:j.from||sbFrom,message:msg}}
   DATA.contacts=DATA.contacts||{};DATA.contacts[String(r.name||'').trim().toLowerCase()]=to;
-  closeDlg($('#sbD'));renderQueue();toast('Sent back. The robot will WhatsApp '+String(r.name||'them').split(' ')[0]);pollWa()});
+  const fs=WA&&WA.slots&&WA.slots.find(x=>x.slot===(j.from||sbFrom));
+  closeDlg($('#sbD'));renderQueue();toast('Sent back. The robot will WhatsApp '+String(r.name||'them').split(' ')[0]+(fs?' from '+waName(fs):''));pollWa()});
 
 /* ---------- Callyzer robot (Playwright in GitHub Actions) ---------- */
 let czT=null,czLast=null,czAuto=false;
 /* One Callyzer run reads the whole team for a date, so every card of that date shares one run. */
 function czBusy(date){const j=czLast;if(!j)return false;return(/queued|running/.test(j.state)&&(j.dates||[]).includes(date))||(j.next||[]).includes(date)}
-function czBtn(date,label){return czBusy(date)?`<span class="cz-wait"><span class="sp3"></span>Checking ${esc(date.slice(0,5))} in Callyzer… (all reports of this day)</span>`:`<button type="button" class="cz-go" data-cz="${esc(date)}">${label}</button>`}
+function czBtn(date,label){if(TEAM)return'';return czBusy(date)?`<span class="cz-wait"><span class="sp3"></span>Checking ${esc(date.slice(0,5))} in Callyzer… (all reports of this day)</span>`:`<button type="button" class="cz-go" data-cz="${esc(date)}">${label}</button>`}
 function czSyncedAt(date){const CZ=DATA.callyzer||{};let best=null;for(const k in CZ){if(!k.endsWith('|'+date))continue;const m=String(CZ[k].at||'').match(/(\d{2})\/(\d{2})\/(\d{4})\s+(\d{1,2}):(\d{2})/);if(!m)continue;
   const t=new Date(`${m[3]}-${m[2]}-${m[1]}T${('0'+m[4]).slice(-2)}:${m[5]}:00+05:30`);if(!best||t>best)best=t}return best}
 function pendingDatesMissing(){const CZ=DATA.callyzer||{};const pend=allReports().filter(r=>statusOf(r)==='pending'&&r.date);
@@ -1472,13 +1593,36 @@ async function czPoll(fast){clearTimeout(czT);if(!LIVE||!PIN||!liveOk)return;let
   czT=setTimeout(()=>czPoll(),job&&/queued|running/.test(job.state)?8000:60000)}
 
 /* ---------- WhatsApp robot status (shown to HR) ---------- */
-let waT=null;
-async function pollWa(){if(!LIVE||!PIN||!liveOk)return;try{const j=await apiGet({action:'waState',pin:PIN});if(!j.ok)return;const w=j.wa||{},el=$('#waBot');el.hidden=false;
-  const ago=w.at?Math.round((Date.now()-new Date(w.at))/60e3):null,q=w.queued||0;
-  if(w.state==='qr'&&w.qr){el.className='wa-bot qr';el.innerHTML=`<span class="dot"></span><div><b>Link the HR WhatsApp</b><br>On the HR phone: WhatsApp → Settings → Linked devices → Link a device, then scan this code. It refreshes every few seconds.${q?`<br>${q} message${q>1?'s':''} waiting.`:''}</div><img class="qrimg" alt="WhatsApp link code" src="${w.qr}">`}
-  else if(w.state==='ready'){el.className='wa-bot ready';el.innerHTML=`<span class="dot"></span><span><b>WhatsApp robot linked</b> to the HR number${ago!=null?` · checked ${ago<1?'just now':ago+' min ago'}`:''}${q?` · ${q} message${q>1?'s':''} waiting to send`:''}</span>`}
-  else{el.className='wa-bot down';el.innerHTML=`<span class="dot"></span><span><b>WhatsApp robot not linked yet.</b> Run "WhatsApp send-back" in GitHub Actions, then scan the code that appears here.${q?` ${q} message${q>1?'s':''} waiting.`:''}</span>`}
-  }catch(e){}}
+let waT=null,WA=null;
+const waNum=n=>{n=String(n||'').replace(/\D/g,'');return n?('+'+(n.length>10?n.slice(0,n.length-10)+' ':'')+n.slice(-10,-5)+' '+n.slice(-5)):''};
+const waName=sl=>sl?(sl.label||('HR number '+sl.slot)):'';
+function waRender(){const el=$('#waBot');if(!WA||!WA.slots){return}el.hidden=false;
+  const linked=WA.slots.filter(x=>x.state==='ready').length,q=WA.queued||0;
+  el.className='wa-bot wa-panel hr-only';
+  el.innerHTML=`<div class="wa-h"><span class="dot" style="background:${linked?'var(--acid)':'var(--coral)'}"></span><span><b>WhatsApp send-back numbers</b> · ${linked} of ${WA.slots.length} linked${q?` · ${q} message${q>1?'s':''} waiting`:''}</span></div>
+  <div class="wa-rows">${WA.slots.map(x=>{const ago=x.at?Math.round((Date.now()-new Date(x.at))/60e3):null,cls=x.state==='ready'?'ready':x.state==='qr'&&x.qr?'qr':x.state==='starting'?'starting':'down';
+    const st=cls==='ready'?`Linked${x.number?' to <b>'+esc(waNum(x.number))+'</b>':''}${ago!=null?` · checked ${ago<1?'just now':ago+' min ago'}`:''}`
+      :cls==='qr'?`On the phone for this number: WhatsApp → Settings → Linked devices → Link a device, then scan this code. It refreshes every few seconds.`
+      :cls==='starting'?esc(x.note||'Starting the robot…'):`Not linked yet${x.note?' · '+esc(x.note):''}`;
+    return `<div class="wa-row ${cls}" data-slot="${x.slot}"><span class="dot"></span><span class="lbl" data-walbl="${x.slot}" title="Rename">${esc(waName(x))}</span><span class="st">${st}${x.queued?` · ${x.queued} waiting`:''}</span>
+      ${cls==='ready'?'':`<button type="button" class="btn sm ${cls==='down'?'primary':'ghost'}" data-walink="${x.slot}" ${cls==='starting'||cls==='qr'?'disabled':''}>${cls==='qr'?'Waiting for scan…':cls==='starting'?'Starting…':'Link this number'}</button>`}
+      ${cls==='qr'?`<div class="qrw"><img class="qrimg" alt="WhatsApp link code for ${esc(waName(x))}" src="${x.qr}"></div>`:''}</div>`}).join('')}</div>`}
+async function pollWa(){if(!LIVE||!PIN||!liveOk||TEAM)return;try{const j=await apiGet({action:'waState',pin:PIN});if(!j.ok||!j.wa)return;
+  const ed=$('#waBot .lbl-in');if(ed)return;   // don't redraw while HR is renaming
+  WA=j.wa;waRender()}catch(e){}}
+$('#waBot').addEventListener('click',async e=>{
+  const l=e.target.closest('[data-walink]');
+  if(l){const slot=+l.dataset.walink;l.disabled=true;l.textContent='Starting…';let j=null;try{j=await apiPost({action:'waLink',pin:PIN,slot})}catch(x){}
+    if(!j||!j.ok){toast(j&&j.error==='GH_TOKEN missing'?'Add the GitHub token (GH_TOKEN) to the Apps Script first':'Could not start the WhatsApp robot');l.disabled=false;l.textContent='Link this number';return}
+    WA=j.wa;waRender();toast('Robot starting. The code to scan appears here in about a minute');clearInterval(waT);waT=setInterval(()=>{if(document.visibilityState==='visible')pollWa()},6000);setTimeout(startWaPoll,10*60e3);return}
+  const t=e.target.closest('[data-walbl]');
+  if(t&&!t.querySelector('input')){const slot=+t.dataset.walbl,cur=t.textContent;t.outerHTML=`<input class="lbl-in" data-waedit="${slot}" value="${esc(cur)}" maxlength="40" aria-label="Name for this number">`;
+    const inp=$(`[data-waedit="${slot}"]`);inp.focus();inp.select();let done=false;
+    const save=async keep=>{if(done)return;done=true;const v=inp.value.trim();
+      if(keep&&v&&v!==cur){try{const j=await apiPost({action:'waLabel',pin:PIN,slot,label:v});if(j.ok){WA=j.wa;toast('Renamed')}}catch(x){toast('Could not rename')}}
+      waRender()};
+    inp.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();save(true)}else if(ev.key==='Escape'){ev.preventDefault();save(false)}});
+    inp.addEventListener('blur',()=>save(true))}});
 function startWaPoll(){clearInterval(waT);pollWa();waT=setInterval(()=>{if(document.visibilityState==='visible')pollWa()},20e3)}
 
 
@@ -1517,6 +1661,11 @@ async function refreshReports(quiet){if(!LIVE||!PIN||!liveOk)return;try{const j=
 function startPoll(){clearInterval(pollT);pollT=setInterval(()=>{if(document.visibilityState==='visible')refreshReports(true)},30e3);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refreshReports(true)})}
 function renderStats(){
+  if(TEAM){const R=allReports(),c=k=>R.filter(r=>statusOf(r)===k),ap=c('approved'),mm=R.reduce((a,r)=>a+verify(r).C.filter(x=>x.res==='bad').length,0);
+    $('#stats').innerHTML=`<div class="card stat hot"><div class="k">Waiting for HR</div><div class="v">${c('pending').length}</div><div class="s">Not reviewed yet</div></div>
+     <div class="card stat"><div class="k">Approved</div><div class="v">${ap.length}</div><div class="s">${fmt(ap.reduce((a,r)=>a+(r.state.accepted||0),0))} hrs counted</div></div>
+     <div class="card stat ${c('returned').length?'warn':''}"><div class="k">Sent back</div><div class="v">${c('returned').length}</div><div class="s">Fix and send again</div></div>
+     <div class="card stat ${mm?'warn':''}"><div class="k">Mismatches</div><div class="v">${mm}</div><div class="s">Lines that didn't match the records</div></div>`;return}
   const R=allReports(),day=dayStr(),pend=R.filter(r=>statusOf(r)==='pending');
   const flagged=pend.filter(r=>verify(r).C.some(c=>c.res==='bad')).length,appr=R.filter(r=>statusOf(r)==='approved');
   const reported=new Set(R.filter(r=>r.date===day).map(r=>matchName(r.name)?.key));
@@ -1529,43 +1678,71 @@ function renderStats(){
    <div class="card stat ${ros.length-reported.size>0?'warn':''}"><div class="k">Not reported · ${day.slice(0,5)}</div><div class="v">${ros.length?ros.length-[...reported].filter(Boolean).length:'—'}</div><div class="s">${ros.length?'of '+ros.length+' sales people':'Roster loads from the sheets'}</div></div>`;
   $('#missingCard').innerHTML=`<div class="eyebrow">Who reported on ${day}</div><div class="missing">${ros.length?ros.map(p=>`<span class="chip ${reported.has(p.key)?'ok':''}"><i></i>${esc(p.name)}</span>`).join(''):'<span class="note">The team list appears once the sheet data is connected.</span>'}</div>`;
 }
+const when2=t=>t?new Date(t).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'';
+function cardHTML(r){
+  const ro=!!TEAM,v=verify(r),st=statusOf(r),acc=r.state.acc||{},done=st!=='pending',accT=acceptedMins(r,v),bad=v.C.some(c=>c.res==='bad'),need=ro?[]:needDecision(r,v);
+  const when=when2(r.submittedAt);
+  const cell=c=>{if(!c.k)return'';const val=c.k==='whatsapp'?r.whatsapp:(r[c.k]||0);
+    if(ro){if(!val)return'<span class="cnt n">—</span>';
+      if(st==='pending')return'<span class="cnt w">Waiting for HR</span>';
+      if(st==='returned')return'<span class="cnt n">Sent back</span>';
+      if(c.k==='whatsapp'){const w=r.state.waVerified;return w>0?`<span class="cnt y">Counted ${fmtL(w)}</span>`:'<span class="cnt n">Not counted</span>'}
+      return (acc[c.k]??defaultAcc(c))?`<span class="cnt y">Counted ${fmtL(val)}</span>`:'<span class="cnt n">Not counted</span>'}
+    if(c.wa&&r.whatsapp)return`<button class="btn sm" data-dial="${esc(r.id)}" ${done?'disabled':''}>⏱ ${r.state.waVerified!=null?fmtL(r.state.waVerified):'Verify'}</button>`;
+    if(!val)return'<span style="color:var(--ink-3);font-size:12px">nothing to add</span>';
+    if(decidable(r,c)){const a=acc[c.k];return`<div class="dec" role="group" aria-label="${esc(c.f)}: does it count?"><button type="button" class="y ${a===true?'on':''}" data-dec="1" data-k="${c.k}" data-id="${esc(r.id)}" aria-pressed="${a===true}" ${done?'disabled':''}>Count it</button><button type="button" class="n ${a===false?'on':''}" data-dec="0" data-k="${c.k}" data-id="${esc(r.id)}" aria-pressed="${a===false}" ${done?'disabled':''}>Don't count</button><span class="amt">${fmtL(val)}</span></div>`}
+    return`<label class="acc"><input type="checkbox" data-acc="${c.k}" data-id="${esc(r.id)}" ${(acc[c.k]??defaultAcc(c))?'checked':''} ${done?'disabled':''}>${fmtL(val)}</label>`};
+  const third=st==='approved'?['Approved',fmt(r.state.accepted)]:ro?(st==='returned'?['Status','Sent back']:['Status','Waiting']):['Accepting',fmt(accT)];
+  let foot;
+  if(ro){
+    foot=st==='approved'?`<span class="res ok">Approved ${fmt(r.state.accepted)} hrs</span><span class="hint">${when2(r.state.at)}</span>`
+      :st==='returned'?`<span class="res warn">Sent back</span><span class="hint">${when2(r.state.at)}</span>${r.msg&&r.msg.message?`<div class="hr-msg"><b>HR's message</b>${esc(r.msg.message)}</div>`:'<div class="hr-msg"><b>Sent back to you</b>Check the lines marked Mismatch above, fix them and send the report again.</div>'}`
+      :`<span class="res pend">Waiting for HR</span><span class="hint">HR hasn't reviewed this yet. The results above are what the automatic checks found so far.</span>`;
+  }else if(done){
+    foot=`<span class="res ${st==='approved'?'ok':'warn'}">${st==='approved'?'Approved '+fmt(r.state.accepted)+' hrs':'Sent back'}</span>${msgChip(r)}${lbChip(r)}<span class="hint">${when2(r.state.at)}</span><span class="sp"></span><button class="btn sm ghost del" data-del="${esc(r.id)}" title="Delete this report">Delete</button><button class="btn sm ghost" data-undo="${esc(r.id)}">Undo</button>`;
+  }else{
+    const hint=need.length?`Decide ${need.length===1?'the line':'the '+need.length+' lines'} marked HR to confirm: <b>Count it</b> or <b>Don't count</b>. Or send it back to ask ${esc(String(r.name||'them').split(' ')[0])}.`
+      :(bad?"Some lines don't check out. Accept only what you can prove.":'Everything checks out.')+(r.whatsapp&&r.state.waVerified==null&&!r.waNA?" WhatsApp time isn't verified yet.":'');
+    foot=`<span class="hint">${hint}</span><span class="sp"></span><button class="btn sm ghost del" data-del="${esc(r.id)}" title="Delete this report">Delete</button><button class="btn sm ghost" data-return="${esc(r.id)}">Send back</button><button class="btn sm primary ${need.length?'need':''}" data-approve="${esc(r.id)}" ${need.length?'aria-disabled="true"':''}>Approve ${fmt(accT)} hrs <span class="arr">→</span></button>`;
+  }
+  return `<article class="card rc ${done?'done':''}" data-id="${esc(r.id)}">
+      <div class="rc-head">
+        <div class="rc-who"><div class="av">${esc((v.who?.name||r.name||'?').slice(0,1).toUpperCase())}</div><div><h3>${esc(ro?r.date:(r.name||'Unknown'))}</h3><p>${ro?`${esc(r.name||'')} · via ${esc(r.source||'form')}${when?' · sent '+when:''}`:`${esc(r.designation||'')} · ${esc(r.date)} · via ${esc(r.source||'form')}${when?' · '+when:''}`}</p></div></div>
+        <div class="rc-totals"><div class="tot ${r.claimed===v.sumParts?'':'bad'}"><span>Reported</span><b>${fmt(r.claimed)}</b></div><div class="tot"><span>Lines add up to</span><b>${fmt(v.sumParts)}</b></div><div class="tot ok"><span>${third[0]}</span><b>${third[1]}</b></div></div>
+      </div>
+      <table class="fields"><tr><th>Line</th><th>Claimed</th><th>Checked against</th><th>Result</th><th>${ro?'Counted':'Counts?'}</th></tr>
+      ${v.C.map(c=>{const rk=lineRes(r,c);return`<tr data-line="${esc(c.k||c.fk||'')}"><td class="ln">${c.f}</td><td class="c">${esc(c.claim)}</td><td class="src">${c.src}</td><td><span class="res ${RES[rk][0]}">${RES[rk][1]}</span></td><td>${cell(c)}</td></tr>`}).join('')}
+      </table>
+      ${r.raw?`<details class="rawd"><summary>Original WhatsApp message</summary><div class="raw">${esc(r.raw)}</div></details>`:''}
+      <div class="rc-foot">${foot}</div>
+    </article>`}
 function renderQueue(){
   if(LIVE&&!liveOk)return;
   renderStats();
   const R=allReports().filter(r=>qFilter==='all'||statusOf(r)===qFilter).sort((a,b)=>String(b.submittedAt||'').localeCompare(String(a.submittedAt||'')));
-  if(!R.length){$('#queue').innerHTML=`<div class="empty">${qFilter==='pending'?'Nothing waiting. New reports show up here, already checked.':'No reports here yet.'}</div>`;return}
-  $('#queue').innerHTML=R.map(r=>{
-    const v=verify(r),st=statusOf(r),acc=r.state.acc||{},done=st!=='pending',accT=acceptedMins(r,v),bad=v.C.some(c=>c.res==='bad');
-    const when=r.submittedAt?new Date(r.submittedAt).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'';
-    return `<article class="card rc ${done?'done':''}" data-id="${esc(r.id)}">
-      <div class="rc-head">
-        <div class="rc-who"><div class="av">${esc((v.who?.name||r.name||'?').slice(0,1).toUpperCase())}</div><div><h3>${esc(r.name||'Unknown')}</h3><p>${esc(r.designation||'')} · ${esc(r.date)} · via ${esc(r.source||'form')}${when?' · '+when:''}</p></div></div>
-        <div class="rc-totals"><div class="tot ${r.claimed===v.sumParts?'':'bad'}"><span>Reported</span><b>${fmt(r.claimed)}</b></div><div class="tot"><span>Lines add up to</span><b>${fmt(v.sumParts)}</b></div><div class="tot ok"><span>${st==='approved'?'Approved':'Accepting'}</span><b>${fmt(st==='approved'?r.state.accepted:accT)}</b></div></div>
-      </div>
-      <table class="fields"><tr><th>Line</th><th>Claimed</th><th>Checked against</th><th>Result</th><th>Accept</th></tr>
-      ${v.C.map(c=>`<tr><td class="ln">${c.f}</td><td class="c">${esc(c.claim)}</td><td class="src">${c.src}</td><td><span class="res ${RES[c.res][0]}">${RES[c.res][1]}</span></td>
-        <td>${c.k?(c.wa&&r.whatsapp?`<button class="btn sm" data-dial="${esc(r.id)}" ${done?'disabled':''}>⏱ ${r.state.waVerified!=null?fmtL(r.state.waVerified):'Verify'}</button>`
-        :(r[c.k]?`<label class="acc"><input type="checkbox" data-acc="${c.k}" data-id="${esc(r.id)}" ${(acc[c.k]??defaultAcc(c))?'checked':''} ${done?'disabled':''}>${fmtL(r[c.k])}</label>`:'<span style="color:var(--ink-3);font-size:12px">nothing to add</span>')):''}</td></tr>`).join('')}
-      </table>
-      ${r.raw?`<details class="rawd"><summary>Original WhatsApp message</summary><div class="raw">${esc(r.raw)}</div></details>`:''}
-      <div class="rc-foot">${done?`<span class="res ${st==='approved'?'ok':'warn'}">${st==='approved'?'Approved '+fmt(r.state.accepted)+' hrs':'Sent back'}</span>${msgChip(r)}${lbChip(r)}<span class="hint">${r.state.at?new Date(r.state.at).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):''}</span><span class="sp"></span><button class="btn sm ghost del" data-del="${esc(r.id)}" title="Delete this report">Delete</button><button class="btn sm ghost" data-undo="${esc(r.id)}">Undo</button>`
-        :`<span class="hint">${bad?"Some lines don't check out. Accept only what you can prove.":'Everything checks out.'}${r.whatsapp&&r.state.waVerified==null?" WhatsApp time isn't verified yet.":''}</span><span class="sp"></span><button class="btn sm ghost del" data-del="${esc(r.id)}" title="Delete this report">Delete</button><button class="btn sm ghost" data-return="${esc(r.id)}">Send back</button><button class="btn sm primary" data-approve="${esc(r.id)}">Approve ${fmt(accT)} hrs <span class="arr">→</span></button>`}</div>
-    </article>`}).join('');
+  if(!R.length){$('#queue').innerHTML=`<div class="empty">${TEAM?(qFilter==='all'?"You haven't sent a report in the last 75 days.":'No reports here.'):qFilter==='pending'?'Nothing waiting. New reports show up here, already checked.':'No reports here yet.'}</div>`;return}
+  $('#queue').innerHTML=R.map(cardHTML).join('');
 }
 function bindVerify(){
   $('#qTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;qFilter=b.dataset.f;$$('#qTabs button').forEach(x=>x.setAttribute('aria-selected',x===b));renderQueue()});
   $('#dayPick').value=isoToday();dayLabel();$('#dayPick').addEventListener('change',()=>{dayLabel();renderStats()});
   $('#dayBtn').addEventListener('click',e=>{const i=$('#dayPick');try{i.showPicker()}catch(err){i.focus();i.click()}});
-  $('#queue').addEventListener('change',async e=>{const i=e.target.closest('[data-acc]');if(!i)return;const r=allReports().find(x=>x.id===i.dataset.id);await saveState(r.id,{acc:{...(r.state.acc||{}),[i.dataset.acc]:i.checked}});renderQueue()});
+  $('#queue').addEventListener('change',async e=>{if(TEAM)return;const i=e.target.closest('[data-acc]');if(!i)return;const r=allReports().find(x=>x.id===i.dataset.id);await saveState(r.id,{acc:{...(r.state.acc||{}),[i.dataset.acc]:i.checked}});renderQueue()});
   $('#queue').addEventListener('click',async e=>{
+    if(TEAM)return;
     const czb=e.target.closest('[data-cz]');if(czb){runCallyzer([czb.dataset.cz]);return}
+    const dec=e.target.closest('[data-dec]');if(dec){if(dec.disabled)return;const r=allReports().find(x=>x.id===dec.dataset.id);if(!r)return;
+      const yes=dec.dataset.dec==='1';await saveState(r.id,{acc:{...(r.state.acc||{}),[dec.dataset.k]:yes}});try{tick()}catch(x){}renderQueue();return}
     const t=e.target.closest('[data-dial],[data-approve],[data-return],[data-undo],[data-del]');if(!t)return;
     if(t.dataset.dial)return openDial(t.dataset.dial);
     if(t.dataset.del){const r=allReports().find(x=>x.id===t.dataset.del);if(!r)return;
       const ok=await askConfirm({title:'Delete this report?',text:`${esc(r.name||'—')} · ${esc(r.date||'')}. The row is removed from the Daily Reports sheet and its screenshots go to Drive's bin.`,go:'Delete report'});
       if(!ok)return;await deleteReport(r.id);renderQueue();if(LIVE)loadLb();toast('Report deleted');return}
     const id=t.dataset.approve||t.dataset.return||t.dataset.undo,r=allReports().find(x=>x.id===id);
-    if(t.dataset.approve){if(r.whatsapp&&r.state.waVerified==null&&!r.waNA){toast('Verify the WhatsApp time first');openDial(id);return}
+    if(t.dataset.approve){const need=needDecision(r,verify(r));
+      if(need.length){toast(need.length===1?`Decide the ${need[0].f.toLowerCase()} line first: Count it or Don't count`:`Decide the ${need.length} lines marked HR to confirm first`);
+        const row=t.closest('.rc').querySelector(`tr[data-line="${need[0].k}"]`);if(row){row.scrollIntoView({behavior:'smooth',block:'center'});row.classList.remove('flash');void row.offsetWidth;row.classList.add('flash')}return}
+      if(r.whatsapp&&r.state.waVerified==null&&!r.waNA){toast('Verify the WhatsApp time first');openDial(id);return}
       const v=verify(r),a=acceptedMins(r,v);await saveState(id,{status:'approved',accepted:a,at:new Date().toISOString()});if(LIVE){const rr=REPORTS.find(x=>x.id===id);if(rr)rr.lb='to add';loadLb();toast(`Approved ${fmt(a)} hrs. Add it to the leaderboard from the list above.`)}else toast(`Approved: ${fmt(a)} hrs`)}
     if(t.dataset.return){openSendBack(id);return}
     if(t.dataset.undo){await saveState(id,{status:'pending',accepted:null,at:null});if(LIVE){const rr=REPORTS.find(x=>x.id===id);if(rr)rr.lb='';loadLb()}}
@@ -1693,7 +1870,7 @@ FIELDS.forEach(([k])=>{vals[k]=0;pairs[k]=DialPair($(`[data-p="${k}"]`),{max:16*
 $('#trows').addEventListener('click',e=>{const b=e.target.closest('[data-clr]');if(b){pairs[b.dataset.clr].set(0);tick()}});
 /* Name: type it, or pick it from the team list (both work) */
 let NAMES=[],comboIdx=-1;
-function teamNames(){const r=roster().length?roster():NAMES;return r.map(x=>x.name)}
+function teamNames(){const r=NAMES.length?NAMES:roster();return r.map(x=>x.name)}
 function fillNames(){const has=teamNames().length;$('#nameBtn').hidden=!has;$('#fName').placeholder=has?'Type or pick your name':'Your full name'}
 function comboRender(show){const inp=$('#fName'),L=$('#nameList'),q=inp.value.trim().toLowerCase(),all=teamNames();
   const list=show==='all'||!q?all:all.filter(n=>n.toLowerCase().includes(q)).sort((a,b)=>(b.toLowerCase().startsWith(q))-(a.toLowerCase().startsWith(q)));
@@ -1771,7 +1948,7 @@ function show(v,push){if(!ORDER.includes(v))v='verify';if(v===current)return;con
   $$('.view').forEach(el=>{if(el!==next)el.classList.remove('on')});next.classList.toggle('from-left',pi>ni);void next.offsetWidth;next.classList.remove('from-left');next.classList.add('on');next.scrollTop=0;
   $$('#sidenav a,#mnav a').forEach(a=>a.dataset.view===v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));if(innerWidth<900)scrollTo({top:0});$('#crumb').textContent=next.dataset.title;current=v;
   if(push){try{history.pushState({v},'','#'+v)}catch(e){try{history.pushState({v},'')}catch(_){}}}
-  if(v==='verify'&&LIVE&&!PIN&&booted)setTimeout(openPin,350)}
+  if(v==='verify'&&LIVE&&!PIN&&!TEAM&&booted)setTimeout(openPin,350)}
 document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;const v=a.getAttribute('href').slice(1);if(!ORDER.includes(v))return;e.preventDefault();show(v,true)});
 addEventListener('popstate',e=>{if(selfBack&&Date.now()-selfBack<600){selfBack=0;return}selfBack=0;const open=$$('dialog').filter(d=>d.open&&d.classList.contains('in')).pop();if(open){closeDlg(open,true);return}show((e.state&&e.state.v)||location.hash.slice(1)||'verify',false)});
 $$('.split').forEach(h=>{const walk=n=>{[...n.childNodes].forEach(c=>{if(c.nodeType===3){const f=document.createDocumentFragment();c.textContent.split(/(\s+)/).forEach(t=>{if(!t)return;if(/^\s+$/.test(t)){f.append(t);return}const w=document.createElement('span');w.className='w';const s=document.createElement('span');s.textContent=t;w.append(s);f.append(w)});c.replaceWith(f)}else if(c.nodeType===1&&!c.classList.contains('w'))walk(c)})};walk(h);h.querySelectorAll('.w>span').forEach((s,i)=>s.style.transitionDelay=(.08+i*.07)+'s')});
@@ -1789,7 +1966,7 @@ const cur=$('#cur');if(matchMedia('(pointer:fine)').matches&&!matchMedia('(prefe
     $('#syncHead').textContent='Connected';$('#syncDot').style.background='var(--acid)';
     $('#syncTxt').textContent='Reports are saved to the Daily Reports sheet.';
     $('#formNote').textContent='Your report goes straight to HR in the Daily Reports sheet, with screenshots saved to Drive.';
-    st=PIN?'loading':'pin';
+    st=PIN||TEAM?'loading':'pin';
   }else{
     $('#syncTxt').textContent=(roster().length?`Checks use the sheets as of ${DATA.snapshot}. `:'No team data yet. ')+'Reports are kept in this browser until the sheet is connected.';
     $('#formNote').textContent='Demo mode: reports stay in this browser until the Daily Reports sheet is connected.';
@@ -1798,11 +1975,12 @@ const cur=$('#cur');if(matchMedia('(pointer:fine)').matches&&!matchMedia('(prefe
   fillNames();live();bindVerify();
   if(LIVE&&st!=='ok')renderGate(st);else renderQueue();
   if(LIVE)apiGet({action:'roster'}).then(j=>{if(j&&j.ok&&j.roster){NAMES=j.roster;fillNames()}}).catch(()=>{});
+  if(LIVE&&TEAM&&!PIN){loadTeam().then(r=>{if(r==='ok')enterTeam();else{TEAM=null;teamStore.set(null);renderGate(r==='down'?'down':'pin')}})}
   if(LIVE&&PIN){loadLive().then(r=>{if(r==='ok'){enableLock();showVerify();fillNames()}else{renderGate(r);if(r==='down'){$('#syncHead').textContent='Offline';$('#syncDot').style.background='var(--coral)';$('#syncTxt').textContent="Can't reach the Daily Reports sheet."}}})}
   const start=(window.HR_START||location.hash||'').replace('#','');
   try{history.replaceState({v:ORDER.includes(start)?start:'verify'},'')}catch(e){}
   setTimeout(()=>{$('#curtain').classList.add('lift');show(ORDER.includes(start)?start:'verify',false);
-    booted=true;if(LIVE&&!PIN&&(ORDER.includes(start)?start:'verify')==='verify')setTimeout(openPin,500)},matchMedia('(prefers-reduced-motion:reduce)').matches?0:600);
+    booted=true;if(LIVE&&!PIN&&!TEAM&&(ORDER.includes(start)?start:'verify')==='verify')setTimeout(openPin,500)},matchMedia('(prefers-reduced-motion:reduce)').matches?0:600);
 })();
 })();
 </script>

@@ -35,6 +35,11 @@ The leaderboard itself stays in the **Working Hours Discipline Leaderboard – S
 - Each approved report goes on the **Add to the leaderboard** list (and the "Leaderboard to-do" tab in the HR desk sheet) with the exact tab, cell and value to type, plus an Open cell link.
 - HR types the value, then presses **Mark added**. If the cell already holds that value, it is ticked off on its own.
 
+**My reviews (sales team, read-only)**
+- In the PIN pop-up, a sales person picks **My reviews**, chooses their name and enters the team PIN.
+- They see only their own reports: every check, what HR counted, and HR's message if it was sent back. No buttons that change anything.
+- Only that person's reports and cross-check rows are sent to the browser.
+
 **Submit daily report (sales)**
 - Each type of time (phone, meeting, Zoom, personal, WhatsApp) has its own row with an hour dial and a minute dial. They tick as they turn and vibrate on phones (Android: vibration pulses; iPhone on iOS 18+: system haptic tap).
 - The total adds itself up. Zoom time needs recording links, and WhatsApp time needs screenshots.
