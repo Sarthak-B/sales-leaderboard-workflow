@@ -176,15 +176,64 @@ def open_reports(page) -> None:
         page.wait_for_timeout(4000)
     if not signed_in(page):
         raise RuntimeError("Could not open Periodic Reports")
-    for label in ("Skip tour", "Skip"):  # product tour pop-up
-        b = page.get_by_text(label, exact=True)
-        if b.count():
-            b.first.click()
-            break
+    dismiss_popups(page)
+
+
+POPUP_BUTTONS = ["Skip tour", "Skip", "Got it", "Close", "No thanks", "Not now", "Later", "Maybe later", "Dismiss", "OK", "Okay"]
+
+
+def dismiss_popups(page) -> None:
+    """Close Callyzer's product tour, 'What's new' and other pop-ups that sit on top of the filters."""
+    for _ in range(4):
+        closed = False
+        for label in POPUP_BUTTONS:
+            b = page.locator(f"button:visible, a:visible, span:visible").filter(has_text=re.compile(rf"^\s*{re.escape(label)}\s*$"))
+            if b.count():
+                try:
+                    b.first.click(timeout=2000)
+                    closed = True
+                    page.wait_for_timeout(500)
+                except Exception:
+                    pass
+        x = page.locator(".modal.show button.close:visible, .modal.show [aria-label='Close']:visible, .modal.show .btn-close:visible, "
+                         ".introjs-skipbutton:visible, .shepherd-cancel-icon:visible, .driver-popover-close-btn:visible")
+        if x.count():
+            try:
+                x.first.click(timeout=2000)
+                closed = True
+                page.wait_for_timeout(500)
+            except Exception:
+                pass
+        page.keyboard.press("Escape")
+        if not closed:
+            return
+
+
+def blocker(page, locator) -> str:
+    """What is covering an element (tag + classes only, no text)."""
+    try:
+        return page.evaluate("""(el) => { const r = el.getBoundingClientRect(); const t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+          if (!t || t === el) return 'nothing'; const path = []; let c = t;
+          for (let i = 0; i < 4 && c; i++) { path.push(c.tagName.toLowerCase() + (c.className && typeof c.className === 'string' ? '.' + c.className.trim().split(/\\s+/).slice(0, 3).join('.') : '')); c = c.parentElement; }
+          return path.join(' < '); }""", locator.element_handle(timeout=3000))
+    except Exception:
+        return "unknown"
+
+
+def click(page, locator, what: str) -> None:
+    try:
+        locator.click(timeout=8000)
+    except Exception:
+        dismiss_popups(page)
+        try:
+            locator.click(timeout=8000)
+        except Exception:
+            raise RuntimeError(f"Could not click {what}; covered by {blocker(page, locator)}")
 
 
 def pick_date(page, which: int, d: dt.date) -> None:
-    page.locator("input.for-datePicker").nth(which).click()
+    dismiss_popups(page)
+    click(page, page.locator("input.for-datePicker").nth(which), "the date box")
     page.wait_for_timeout(500)
     page.locator("select.monthselect:visible").first.select_option(str(d.month - 1))
     page.locator("select.yearselect:visible").first.select_option(str(d.year))
@@ -199,7 +248,7 @@ def pick_date(page, which: int, d: dt.date) -> None:
 
 def pick_method(page, method: str) -> None:
     box = page.locator("div.form-group").filter(has=page.get_by_text(re.compile(r"Select\s+Call Method"))).first
-    box.locator(".dropdown-btn").click()
+    click(page, box.locator(".dropdown-btn"), "Call Method")
     page.wait_for_timeout(300)
     items = box.locator("li.multiselect-item-checkbox")
     for i in range(items.count()):
@@ -212,7 +261,7 @@ def pick_method(page, method: str) -> None:
 
 
 def read_summary(page) -> list[dict]:
-    page.get_by_role("button", name="Apply").first.click()
+    click(page, page.get_by_role("button", name="Apply").first, "Apply")
     page.wait_for_load_state("networkidle")
     page.wait_for_timeout(2500)
     rows: list[dict] = []
