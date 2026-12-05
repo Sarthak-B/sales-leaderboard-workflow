@@ -226,15 +226,52 @@ def blocker(page, locator) -> str:
         return "unknown"
 
 
+CLEAR_COVER = """(el) => {
+  const r = el.getBoundingClientRect(), t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+  if (!t || t === el || el.contains(t)) return null;
+  const m = t.closest('.modal') || t;
+  const title = ((m.querySelector('.modal-title, h1, h2, h3, h4') || {}).textContent || '').trim().replace(/\\s+/g, ' ').slice(0, 60);
+  const btn = m.querySelector('[data-dismiss="modal"], .close, [aria-label="Close"], .btn-close');
+  if (btn) btn.click();
+  setTimeout(() => {}, 0);
+  return {id: m.id || '', title, closedWith: btn ? 'close button' : 'none'};
+}"""
+HIDE_COVER = """(el) => {
+  const r = el.getBoundingClientRect(), t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+  if (!t || t === el || el.contains(t)) return false;
+  const m = t.closest('.modal, .modal-backdrop, [class*="overlay"]') || t;
+  m.style.display = 'none';
+  document.querySelectorAll('.modal-backdrop').forEach(b => b.remove()); document.body.classList.remove('modal-open');
+  return true;
+}"""
+
+
 def click(page, locator, what: str) -> None:
     try:
-        locator.click(timeout=8000)
+        locator.click(timeout=6000)
+        return
     except Exception:
-        dismiss_popups(page)
+        pass
+    dismiss_popups(page)
+    for _ in range(3):
         try:
-            locator.click(timeout=8000)
+            info = page.evaluate(CLEAR_COVER, locator.element_handle(timeout=3000))
         except Exception:
-            raise RuntimeError(f"Could not click {what}; covered by {blocker(page, locator)}")
+            info = None
+        if info:
+            print(f"Closed a Callyzer pop-up over {what}: '{info.get('title') or info.get('id')}' ({info.get('closedWith')})")
+            page.wait_for_timeout(800)
+            try:
+                if page.evaluate(HIDE_COVER, locator.element_handle(timeout=3000)):
+                    page.wait_for_timeout(300)
+            except Exception:
+                pass
+        try:
+            locator.click(timeout=6000)
+            return
+        except Exception:
+            continue
+    raise RuntimeError(f"Could not click {what}; covered by {blocker(page, locator)}")
 
 
 def pick_date(page, which: int, d: dt.date) -> None:
