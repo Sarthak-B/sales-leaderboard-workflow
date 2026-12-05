@@ -1242,7 +1242,7 @@ function verify(r){
   let phsrc,phres;
   if(cz&&cz.talk!=null){const over=r.phone-cz.talk;
     phres=!r.phone&&!cz.talk?'ok':over<=TOL?'ok':over<=30?'warn':'bad';
-    phsrc=`Callyzer talk time <b>${fmtL(cz.talk)}</b>${over>TOL?` · claimed <b>${fmtL(over)}</b> more`:''}<small>${cz.connected} of ${cz.calls} calls connected · working hours ${fmtL(cz.work||0)} incl. ${fmtL(cz.idle||0)} idle${cz.at?' · synced '+esc(cz.at.split(' ')[1]||cz.at):''}</small>`}
+    phsrc=`Callyzer talk time <b>${fmtL(cz.talk)}</b>${over>TOL?` · claimed <b>${fmtL(over)}</b> more`:''}<small>${cz.connected} of ${cz.calls} calls connected · Callyzer working hours ${fmtL(cz.work||0)} · idle ${fmtL(cz.idle||0)}${cz.at?' · synced '+esc(cz.at.split(' ')[1]||cz.at):''}</small>`}
   else if(czDay){phres=r.phone?'bad':'ok';phsrc=r.phone?'<b>No calls in Callyzer</b> for this person on this day':'None claimed, none in Callyzer'}
   else{phres=r.phone?'pend':'ok';phsrc=`Not checked in Callyzer yet<small>${LIVE?`<button type="button" class="cz-go" data-cz="${esc(date)}">Check in Callyzer</button>`:'The Callyzer robot fills this in'}</small>`}
   if(cz&&LIVE)phsrc+=`<small><button type="button" class="cz-go" data-cz="${esc(date)}">Check again</button></small>`;
