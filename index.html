@@ -1370,13 +1370,31 @@ const LABELS=[
   ['personal',/^personal(?:\s*(?:calls?|zoom|meetings?|time))?\b/],
   ['meeting',/^(?:meetings?|meet|google\s*meet|gmeet|client\s*meetings?)(?:\s*(?:calls?|time))?\b/],
   ['phone',/^(?:phone|calls?|calling|callyzer|mobile|dialer|tele\s*calling|talk\s*time)(?:\s*(?:calls?|time|hours?))?\b/]];
+/* People type labels any way ("Whtsapp cll", "Workng hrs", "Mtng"). Fix near-misses of the words a report
+   uses before matching, so a typo never drops a line. Only the label part is touched, never the value. */
+const LABEL_WORDS=['whatsapp','call','calls','calling','working','work','hours','hour','phone','meeting','meetings','zoom','personal',
+  'designation','date','name','total','follow','followup','followups','training','time','login','office','video','client','talk','mobile','dialer'];
+const LABEL_SHORT={hr:'hours',hrs:'hours',hrz:'hours',wrk:'work',wrking:'working',mtng:'meeting',mtg:'meeting',cl:'call',cll:'call',cal:'call',clls:'calls',
+  wa:'whatsapp',wp:'whatsapp',wapp:'whatsapp',whtsap:'whatsapp',whtsp:'whatsapp',watsapp:'whatsapp',whatsap:'whatsapp',whatapp:'whatsapp',whatsaap:'whatsapp',
+  ph:'phone',phn:'phone',fone:'phone',prsnl:'personal',desig:'designation',followp:'follow',flw:'follow',fu:'follow'};
+function fixWord(w){const x=w.toLowerCase();if(LABEL_WORDS.includes(x))return x;if(LABEL_SHORT[x])return LABEL_SHORT[x];
+  if(x.length<3)return x;let best=null,bd=9;
+  for(const v of LABEL_WORDS){if(v[0]!==x[0]||Math.abs(v.length-x.length)>2)continue;const d=lev(x,v),ok=x.length>=6?2:1;if(d<=ok&&d<bd){bd=d;best=v}}
+  return best||x}
+function fixLabel(l){
+  const m=l.match(/^([A-Za-z][A-Za-z .&/'’]*?)(?=\s*[-:–—=.>|]|\s*\d|$)/);if(!m)return l;   // the words before the value
+  const words=m[1].trim().split(/[\s/]+/).filter(Boolean).map(fixWord);
+  return words.join(' ')+l.slice(m[0].length)}
+/* lines that look like a field but aren't one we count (WhatsApp follow-ups / chats, training) */
+const NOT_A_FIELD=/^(?:whatsapp|phone|call)\s+(?:follow|followup|followups|chat|chats|message|messages|msg|msgs|text|texts|status|broadcast)\b|^training\b|^follow\b/;
 /* WhatsApp copy-paste puts "[12:43 PM, 08/12/2026] Name: " (or "08/12/26, 12:43 pm - Name: ") before each message. */
 const WA_PREFIX=/^\s*(?:\[\s*\d{1,2}[:.]\d{2}(?:\s*[ap]\.?\s*m\.?)?\s*,\s*\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\s*\]|\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\s*,\s*\d{1,2}[:.]\d{2}(?:\s*[ap]\.?\s*m\.?)?\s*[-–])\s*[^:\n]{1,60}?:\s*/i;
 function cleanLine(line){return String(line||'').replace(WA_PREFIX,'').replace(/[*_~]/g,' ').replace(/^[^A-Za-z0-9]+/,'').replace(/^\d+\s*[.)]\s*/,'').replace(/\s+/g,' ').trim()}
 function parseOne(lines,ref){
   const r={name:'',designation:'',date:'',claimed:0,phone:0,meeting:0,zoom:0,personal:0,whatsapp:0,dateRaw:''},seen={};
   let hits=0;
-  for(const line of lines){const l=cleanLine(line);if(!l)continue;const low=l.toLowerCase();
+  for(const line of lines){const l=fixLabel(cleanLine(line));if(!l)continue;const low=l.toLowerCase();
+    if(NOT_A_FIELD.test(low))continue;
     for(const[k,re]of LABELS){const m=low.match(re);if(!m)continue;
       const val=l.slice(m[0].length).replace(/^\s*[-:–—=.>|]+\s*/,'').trim();
       if(!val||seen[k])break;                       // heading without a value, or already read
@@ -1384,13 +1402,13 @@ function parseOne(lines,ref){
       else if(k==='date'){const d=normDate(val,ref);if(d||!r.dateRaw)r.dateRaw=val;if(d){r.date=d;seen[k]=1;hits++}}
       else{const v=parseDur(val);if(v||/^(0|-|–|nil|na|n\/a|none|no|zero)\b/i.test(val)){r[k]=v;seen[k]=1;hits++}}
       break}}
-  r.hits=hits;return r}
+  r.hits=hits;r.seen=seen;return r}
 /** One pasted text → one or more reports (several "Performer Details" can be pasted together). */
 function parseReports(txt){
   const raw=String(txt||'');let ref=null;const pm=raw.match(/\[\s*\d{1,2}[:.]\d{2}(?:\s*[ap]\.?\s*m\.?)?\s*,\s*(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})\s*\]/i);
   const am=pm?null:raw.match(/^\s*(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})\s*,\s*\d{1,2}[:.]\d{2}/m),dm=pm?[0,pm[1],pm[2],pm[3]]:am;
   if(dm){const y=+dm[3]<100?2000+ +dm[3]:+dm[3];ref=new Date(y,+dm[2]-1,+dm[1],23,0)}
-  const lines=raw.split(/\r?\n/),blocks=[];let cur=[],curHasName=false;
+  const lines=raw.replace(/([^\n])[ \t]*(\*?\s*performer\s*details)/gi,'$1\n$2').split(/\r?\n/),blocks=[];let cur=[],curHasName=false;   // two reports glued on one line
   const flush=()=>{if(cur.join('').trim())blocks.push(cur);cur=[];curHasName=false};
   for(const line of lines){const l=cleanLine(line).toLowerCase();
     const isStart=/^performer\s*details/.test(l)||(/^(?:name|employee(?:\s*name)?|performer\s*name)\b\s*[-:–]?\s*\S/.test(l)&&curHasName);
@@ -1398,7 +1416,9 @@ function parseReports(txt){
     if(/^(?:name|employee(?:\s*name)?|performer\s*name)\b\s*[-:–]?\s*\S/.test(l))curHasName=true;
     cur.push(line)}
   flush();
-  const out=blocks.map(b=>({...parseOne(b,ref),raw:b.join('\n').trim()})).filter(r=>r.name||r.hits>=2);
+  const seenKey=new Set();   // the same report pasted twice counts once
+  const out=blocks.map(b=>({...parseOne(b,ref),raw:b.join('\n').trim()})).filter(r=>r.name||r.hits>=2)
+    .filter(r=>{const k=[String(r.name).toLowerCase().trim(),r.date,r.claimed,r.phone,r.meeting,r.zoom,r.personal,r.whatsapp].join('|');if(seenKey.has(k))return false;seenKey.add(k);return true});
   return out}
 function parseReport(txt){const all=parseReports(txt);return all[0]||{name:'',designation:'',date:'',claimed:0,phone:0,meeting:0,zoom:0,personal:0,whatsapp:0,dateRaw:'',hits:0,raw:txt}}
 function fixDate(r){if(/^\d{2}\/\d{2}\/\d{4}$/.test(r.date||''))return r.date;const d=normDate(r.date,r.submittedAt);if(d)r.date=d;return r.date}
@@ -1426,18 +1446,27 @@ function enableLock(){setLocked(false);if(lockOn)return;startWaPoll();czPoll();s
 function lockDesk(msg){setLocked(true);PIN='';pinStore.set('');try{sessionStorage.setItem('hr3.lockmsg',msg||'Locked')}catch(e){}location.reload()}
 async function apiGet(params){const r=await fetch(ENDPOINT+'?'+new URLSearchParams(params),{cache:'no-store'});return r.json()}
 async function apiPost(body){const r=await fetch(ENDPOINT,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});return r.json()}
+/* Re-read a report that is still waiting for HR from its original WhatsApp text, so reports saved
+   before a reader fix (e.g. "Whtsapp cll : 40 min" read as 0) show the right numbers. */
+const TIME_KEYS=['claimed','phone','meeting','zoom','personal','whatsapp'];
+function reread(list){(list||[]).forEach(r=>{if(!r||!r.raw)return;const st=(r.state&&r.state.status)||r.status;if(st&&st!=='pending')return;
+  let p;try{p=parseReport(r.raw)}catch(e){return}if(!p||!p.seen)return;
+  TIME_KEYS.forEach(k=>{if(p.seen[k]&&p[k]!==r[k]){r[k]=p[k];r._reread=1}})});return list||[]}
+/* write the corrected numbers back to the sheet once (needs the latest Apps Script; older ones ignore it) */
+function saveRereads(){if(!PIN)return;REPORTS.filter(r=>r._reread&&!r._rereadSaved).forEach(r=>{r._rereadSaved=1;
+  const fields={};TIME_KEYS.forEach(k=>fields[k]=r[k]);apiPost({action:'update',pin:PIN,id:r.id,patch:{fields}}).catch(()=>{})})}
 async function loadLive(){
   if(!PIN){liveOk=false;return 'pin'}
   try{const j=await apiGet({action:'list',pin:PIN});
     if(!j.ok){if(j.error==='pin'){PIN='';pinStore.set('');return 'pin'}throw new Error(j.error||'error')}
-    REPORTS=j.reports||[];if(j.data)DATA={...DATA,...j.data};liveOk=true;return 'ok';
+    REPORTS=reread(j.reports||[]);if(j.data)DATA={...DATA,...j.data};liveOk=true;saveRereads();return 'ok';
   }catch(e){liveOk=false;return 'down'}
 }
 async function loadTeam(t){
   t=t||TEAM;if(!t)return'pin';
   try{const j=await apiGet({action:'myReports',name:t.name});
     if(!j.ok)return j.error==='name'?'name':j.error==='pin'?'pin':'down';
-    REPORTS=j.reports||[];DATA={...DATA,...(j.data||{})};liveOk=true;return'ok'}catch(e){liveOk=false;return'down'}}
+    REPORTS=reread(j.reports||[]);DATA={...DATA,...(j.data||{})};liveOk=true;return'ok'}catch(e){liveOk=false;return'down'}}
 let teamOn=false;
 function enterTeam(){
   document.documentElement.classList.add('team-mode');setLocked(false);
@@ -1837,7 +1866,7 @@ let pollT=null;
 async function refreshReports(quiet){if(!LIVE||!PIN||!liveOk)return;try{const j=await apiGet({action:'reports',pin:PIN});
   if(!j.ok){if(j.error==='pin')lockDesk('PIN changed');return}
   const old=new Set(REPORTS.map(r=>r.id)),fresh=(j.reports||[]).filter(r=>!old.has(r.id));
-  const keep=new Map(REPORTS.map(r=>[r.id,r]));REPORTS=(j.reports||[]).map(r=>{const k=keep.get(r.id);return k&&k.state&&k.state._local?k:r});
+  const keep=new Map(REPORTS.map(r=>[r.id,r]));REPORTS=reread(j.reports||[]).map(r=>{const k=keep.get(r.id);return k&&k.state&&k.state._local?k:r});
   if(fresh.length||!quiet){if(!$$('dialog').some(d=>d.open))renderQueue();else{renderStats&&renderStats()}}
   if(fresh.length&&quiet)toast(fresh.length===1?`New report from ${fresh[0].name}`:`${fresh.length} new reports`);
   if(fresh.length&&!(czLast&&/queued|running/.test(czLast.state))){const miss=pendingDatesMissing();if(miss.length)runCallyzer(miss)}}catch(e){}}

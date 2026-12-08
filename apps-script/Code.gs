@@ -333,6 +333,10 @@ function update(id, patch) {
     const a = patch.accepted == null ? '' : n(patch.accepted);
     f.sh.getRange(f.row, c('Accepted')).setValue(toDur(a));
   }
+  if (patch.fields) {   // the desk re-read the original message (a label typo was missed before)
+    const map = { claimed: 'Reported', phone: 'Phone', meeting: 'Meeting', zoom: 'Zoom', personal: 'Personal', whatsapp: 'WhatsApp' };
+    Object.keys(map).forEach(k => { if (k in patch.fields) f.sh.getRange(f.row, c(map[k])).setValue(toDur(n(patch.fields[k]))); });
+  }
   if ('status' in patch) f.sh.getRange(f.row, c('Leaderboard')).setValue(patch.status === 'approved' ? 'to add' : '');
   if ('at' in patch) f.sh.getRange(f.row, c('Reviewed at')).setValue(patch.at ? "'" + patch.at : '');
   return { ok: true };
