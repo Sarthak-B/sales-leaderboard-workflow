@@ -544,6 +544,16 @@ dialog.dial-d::backdrop{background:rgba(5,6,9,.7);backdrop-filter:blur(6px)}
 .dial-help{font-size:12px;color:var(--ink-3);text-align:center;max-width:340px}
 .dd .x{position:absolute;top:16px;right:16px;width:42px;height:42px;border-radius:50%;border:1px solid var(--line-2);font-size:16px;z-index:2}
 .dd .x:hover{background:var(--ink);color:var(--bg)}
+.paste-prev{margin-top:14px;border:1px solid var(--line-2);border-radius:16px;padding:14px 16px;background:var(--surface)}
+.paste-prev h4{margin:0 0 10px;font:700 12px var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3)}
+.pp-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 14px}
+.pp-grid div{min-width:0}.pp-grid span{display:block;font-size:11px;color:var(--ink-3);letter-spacing:.06em;text-transform:uppercase}
+.pp-grid b{display:block;font-size:15px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pp-grid small{display:block;font-size:11.5px;color:var(--ink-3)}.pp-grid .bad b,.pp-grid .bad small{color:var(--coral)}.pp-grid .ok small{color:var(--acid)}
+.pp-grid input[type=date]{width:100%;padding:6px 8px;font-size:14px}
+.pp-wide{grid-column:span 2}
+.pp-note{margin-top:10px;font-size:12.5px;color:var(--ink-3)}.pp-note.bad{color:var(--coral)}
+@media (max-width:600px){.pp-grid{grid-template-columns:repeat(2,1fr)}}
 dialog.paste-d{margin:auto;border:1px solid var(--line-2);border-radius:24px;background:var(--bg-2);color:var(--ink);padding:28px;width:min(620px,94vw)}
 dialog.pin-d{margin:auto;border:1px solid var(--line-2);border-radius:28px;background:var(--bg-2);color:var(--ink);padding:0;width:min(420px,92vw);opacity:0;transform:translateY(14px) scale(.97);transition:opacity .3s,transform .4s cubic-bezier(.2,.8,.2,1)}
 dialog.pin-d.in{opacity:1;transform:none}
@@ -988,11 +998,11 @@ dialog.dial-d::backdrop,dialog.paste-d::backdrop{background:var(--backdrop);back
       <section class="view" id="v-verify" data-title="Verify reports">
         <div class="head hr-only">
           <div><div class="eyebrow" id="greet">01 / Cross-check</div><h1 class="split" style="font-size:clamp(46px,5.6vw,88px)">Every claim, <em>checked.</em></h1></div>
-          <p class="lead" data-reveal>Each line of a report is checked against the sheets you already keep: the discipline sheet, the Zoom-Report tab and the Personal Zoom/Call tab. WhatsApp time is read from the screenshots and confirmed by you on the wheels. Only what you accept counts.</p>
+          <p class="lead" data-reveal>Each line of a report is checked as soon as it arrives: phone and focus hours against Callyzer, Zoom against the Zoom-Report and Personal Zoom/Call tabs. WhatsApp time is read from the screenshots and confirmed by you on the wheels. Only what you accept counts.</p>
         </div>
         <div class="head team-only">
           <div><div class="eyebrow" id="teamGreet">Your reviews</div><h1 style="font-size:clamp(42px,5vw,80px)">Your reports, <em>as HR sees them.</em></h1></div>
-          <p class="lead">Every line you reported is checked against Callyzer and the Zoom and discipline sheets. Here you can see what HR verified, what didn't match, and what HR counted. Read-only: to change a report, send a new one.</p>
+          <p class="lead">Every line you reported is checked against Callyzer and the Zoom sheets. Here you can see what HR verified, what didn't match, and what HR counted. Read-only: to change a report, send a new one.</p>
         </div>
         <div id="verifyGate" hidden></div>
         <div id="verifyBody">
@@ -1081,7 +1091,8 @@ dialog.dial-d::backdrop,dialog.paste-d::backdrop{background:var(--backdrop);back
   <div class="eyebrow">From WhatsApp</div>
   <h2 style="font-size:34px;margin-top:12px">Paste a <em>Performer Details</em> message</h2>
   <p class="lead" style="margin-top:8px;font-size:14px">Paste the report exactly as it was sent. It's saved to the Daily Reports sheet and checked like any other.</p>
-  <textarea class="in" id="pasteTxt" placeholder="Performer Details&#10;&#10;Name - …&#10;Designation - BDA&#10;Date - 03/12/2026&#10;Working Hours: 6hr 25min&#10;Phone - 5hr 27min&#10;…"></textarea>
+  <textarea class="in" id="pasteTxt" placeholder="Performer Details&#10;&#10;Name - …&#10;Designation - BDA&#10;Date - 7 Dec&#10;Working 6hr 25min&#10;Phone - 5hr 27min&#10;…"></textarea>
+  <div class="paste-prev" id="pastePrev" hidden></div>
   <div class="actions" style="margin-top:16px"><button class="btn primary" id="pasteGo">Save and check report <span class="arr">→</span></button><button class="btn ghost" data-close>Cancel</button></div>
 </dialog>
 
@@ -1256,23 +1267,59 @@ function matchName(raw){
   if(DATA.aliases&&DATA.aliases[n])return roster().find(r=>r.key===DATA.aliases[n]);
   return roster().find(r=>r.key===n)||roster().find(r=>n.split(' ')[0]===r.key)||null;
 }
+/* WhatsApp "Performer Details" reader. People type these by hand, so it accepts: labels with or
+   without ":"/"-", WhatsApp *bold*, "Working" with or without "hours", times like "6hour 31min",
+   "6h31m", "1.5 hr", "90 min", "1:30", and dates like "7dec", "7th Dec", "Dec 7", "07/12", "7-12-26",
+   "today", "yesterday". */
 function parseDur(s){
-  s=String(s||'').toLowerCase().replace(/\*/g,'').trim();if(!s)return 0;
+  s=String(s||'').toLowerCase().replace(/[*_~]/g,' ').replace(/\s+/g,' ').trim();if(!s||/^(-|–|nil|na|n\/a|none|no|zero|nill)$/.test(s))return 0;
   let h=0,m=0,hit=false;
-  const hm=s.match(/(\d+(?:\.\d+)?)\s*(h|hr|hrs|hour|hours)\b/);if(hm){h=parseFloat(hm[1]);hit=true}
-  const mm=s.match(/(\d+)\s*(m|min|mins|minute|minutes)\b/);if(mm){m=+mm[1];hit=true}
-  const colon=s.match(/^(\d{1,2}):(\d{2})/);if(!hit&&colon){h=+colon[1];m=+colon[2];hit=true}
-  if(!hit){const n=s.match(/^(\d+)$/);if(n)m=+n[1]}
+  const hm=s.match(/(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hour|hours)(?![a-z])/);if(hm){h=parseFloat(hm[1]);hit=true}
+  const mm=s.match(/(\d+)\s*(?:m|min|mins|minute|minutes)(?![a-z])/);if(mm){m=+mm[1];hit=true}
+  if(hm&&!mm){const tail=s.slice(s.indexOf(hm[0])+hm[0].length).match(/^\s*(?:and|&|,)?\s*(\d{1,2})(?!\s*[a-z\d:])/);if(tail){m=+tail[1]}}
+  const colon=s.match(/(?:^|\s)(\d{1,2})[:.](\d{2})(?!\d)/);if(!hit&&colon){h=+colon[1];m=+colon[2];hit=true}
+  if(!hit){const n=s.match(/^(\d+(?:\.\d+)?)$/);if(n){const v=parseFloat(n[1]);return Math.round(v<=16&&!Number.isInteger(v)?v*60:v<=12?v*60:v)}}
   return Math.round(h*60+m);
 }
+const MONTHS=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+const pad2=n=>String(n).padStart(2,'0');
+/** Any hand-typed date → dd/mm/yyyy, or '' if it can't be read. `ref` is when the report was sent. */
+function normDate(raw,ref){
+  const s=String(raw||'').toLowerCase().replace(/[*_~]/g,' ').replace(/(\d)(st|nd|rd|th)\b/g,'$1').replace(/\s+/g,' ').trim();if(!s)return'';
+  const now=ref?new Date(ref):new Date();if(isNaN(now))return'';
+  const out=(d,m,y)=>{if(!(d>=1&&d<=31&&m>=1&&m<=12))return'';
+    if(y===undefined){y=now.getFullYear();const t=new Date(y,m-1,d);if(t-now>2*864e5)y--}   // no year: the most recent one
+    else if(y<100)y+=2000;
+    const t=new Date(y,m-1,d);if(t.getMonth()!==m-1)return'';return`${pad2(d)}/${pad2(m)}/${y}`};
+  if(/^today\b/.test(s))return out(now.getDate(),now.getMonth()+1,now.getFullYear());
+  if(/^yesterday\b/.test(s)){const t=new Date(now);t.setDate(t.getDate()-1);return out(t.getDate(),t.getMonth()+1,t.getFullYear())}
+  let m=s.match(/(\d{1,2})\s*[\/.\-]\s*(\d{1,2})(?:\s*[\/.\-]\s*(\d{2,4}))?/);if(m)return out(+m[1],+m[2],m[3]!==undefined?+m[3]:undefined);
+  const mon=w=>MONTHS.indexOf(String(w).slice(0,3))+1;
+  m=s.match(/(\d{1,2})\s*[-\/ ]?\s*([a-z]{3,9})\.?(?:\s*[-\/, ]?\s*(\d{2,4}))?/);if(m&&mon(m[2]))return out(+m[1],mon(m[2]),m[3]!==undefined?+m[3]:undefined);
+  m=s.match(/([a-z]{3,9})\.?\s*(\d{1,2})(?:\s*,?\s*(\d{4}))?/);if(m&&mon(m[1]))return out(+m[2],mon(m[1]),m[3]!==undefined?+m[3]:undefined);
+  m=s.match(/^(\d{1,2})$/);if(m)return out(+m[1],now.getMonth()+1,undefined);   // just a day: this month (or last)
+  return'';
+}
+/* Each line: a known label at the start, then the value. First match of each label wins. */
+const LABELS=[
+  ['name',/^(?:name|full\s*name|performer\s*name)\b/],
+  ['designation',/^(?:designation|desig|role|post)\b/],
+  ['date',/^(?:date|dated|day)\b/],
+  ['claimed',/^(?:total\s*)?(?:working|work)(?:\s*(?:hours?|hrs?|time))?\b|^total\s*(?:hours?|hrs?|time)\b/],
+  ['whatsapp',/^(?:whats\s*app|wa)(?:\s*calls?)?\b/],
+  ['zoom',/^zoom(?:\s*(?:calls?|meetings?))?\b/],
+  ['personal',/^personal(?:\s*(?:calls?|zoom))?\b/],
+  ['meeting',/^(?:meetings?|meet)(?:\s*calls?)?\b/],
+  ['phone',/^(?:phone|calls?|calling|callyzer|mobile)(?:\s*(?:calls?|time))?\b/]];
+function fixDate(r){if(/^\d{2}\/\d{2}\/\d{4}$/.test(r.date||''))return r.date;const d=normDate(r.date,r.submittedAt);if(d)r.date=d;return r.date}
 function parseReport(txt){
-  const get=re=>{const m=txt.match(re);return m?m[1].trim():''};
-  return{name:get(/name\s*[-:–]\s*(.+)/i),designation:get(/designation\s*[-:–]\s*(.+)/i),
-    date:(get(/date\s*[-:–]\s*([\d\/.\-]+)/i)||'').replace(/[.\-]/g,'/'),
-    claimed:parseDur(get(/working\s*hours?\s*[-:–]?\s*\*?\s*(.+)/i)),
-    phone:parseDur(get(/phone\s*[-:–]\s*(.*)/i)),meeting:parseDur(get(/meeting\s*[-:–]\s*(.*)/i)),
-    zoom:parseDur(get(/zoom\s*call\s*[-:–]\s*(.*)/i)),personal:parseDur(get(/personal\s*calls?\s*[-:–]\s*(.*)/i)),
-    whatsapp:parseDur(get(/whats\s*app\s*calls?\s*[-:–]\s*(.*)/i)),raw:txt};
+  const r={name:'',designation:'',date:'',claimed:0,phone:0,meeting:0,zoom:0,personal:0,whatsapp:0,raw:txt},seen={};
+  String(txt||'').split(/\r?\n/).forEach(line=>{
+    const l=line.replace(/[*_~]/g,' ').replace(/\s+/g,' ').trim();if(!l)return;const low=l.toLowerCase();
+    for(const[k,re]of LABELS){const m=low.match(re);if(!m||seen[k])continue;
+      const val=l.slice(m[0].length).replace(/^\s*[-:–—=.>]+\s*/,'').trim();
+      seen[k]=1;if(k==='name'||k==='designation')r[k]=val;else if(k==='date')r.date=val;else r[k]=parseDur(val);break}});
+  r.dateRaw=r.date;r.date=normDate(r.date);return r;
 }
 
 /* =========================================================
@@ -1361,9 +1408,9 @@ async function addShots(id,urls){
    Cross-verification engine
    ========================================================= */
 function verify(r){
-  const who=matchName(r.name),key=who?.key,date=r.date,C=[];
+  const who=matchName(r.name),key=who?.key,date=fixDate(r),C=[];
   const sumParts=FIELDS.reduce((a,[k])=>a+(r[k]||0),0);
-  C.push({f:'Name',claim:r.name||'—',src:who?`Matches <b>${esc(who.name)}</b> in the discipline sheet`:(roster().length?'Not found in the discipline sheet':'Roster not loaded yet'),res:who?'ok':'bad'});
+  C.push({f:'Name',claim:r.name||'—',src:who?`Matches <b>${esc(who.name)}</b> on the team list`:(roster().length?'Not on the team list':'Team list not loaded yet'),res:who?'ok':'bad'});
   const dz=(r.designation||'').trim();
   C.push({f:'Designation',claim:dz||'—',src:dz?(who&&dz.toUpperCase()===who.designation?`Same as on file (${who.designation})`:`On file: ${who?who.designation:'—'}`):'Missing',res:!dz?'bad':who&&dz.toUpperCase()===who.designation?'ok':'warn'});
   let dres='ok',dsrc='Valid workday';
@@ -1375,7 +1422,7 @@ function verify(r){
     else if(dt.getDay()===0){dres='warn';dsrc='Sunday'}
     if(r.submittedAt){const lag=(new Date(r.submittedAt)-dt)/864e5;if(lag>2){dres=dres==='ok'?'warn':dres;dsrc+=` · sent ${Math.floor(lag)} days later`}}}
   const sheetHas=key&&DATA.discipline&&DATA.discipline[`${key}|${date}`];
-  C.push({f:'Date',claim:date||'—',src:dsrc+(sheetHas!=null&&sheetHas!==undefined?`<small>Discipline sheet already has ${fmtL(sheetHas)} for this day</small>`:'<small>Not in the discipline sheet yet</small>'),res:dres});
+  C.push({f:'Date',claim:date||'—',src:dsrc,res:dres});
   C.push({f:'Working hours',claim:fmtL(r.claimed),src:r.claimed===sumParts?'Equals phone + meeting + Zoom + personal + WhatsApp':`Lines below add up to <b>${fmtL(sumParts)}</b> (${sumParts>r.claimed?'+':'−'}${fmtL(Math.abs(sumParts-r.claimed))})`,res:r.claimed===sumParts?'ok':'bad'});
   /* Phone vs Callyzer talk time (connected-call duration, all of the person's numbers added) */
   const CZ=DATA.callyzer||{},cz=czFor(key,date),czDay=Object.keys(CZ).some(k=>k.endsWith('|'+date)),TOL=10;
@@ -1583,10 +1630,10 @@ $('#sbForm').addEventListener('submit',async e=>{e.preventDefault();const id=sbI
 let czT=null,czLast=null,czAuto=false;
 /* One Callyzer run reads the whole team for a date, so every card of that date shares one run. */
 function czBusy(date){const j=czLast;if(!j)return false;return(/queued|running/.test(j.state)&&(j.dates||[]).includes(date))||(j.next||[]).includes(date)}
-function czBtn(date,label){if(TEAM)return'';return czBusy(date)?`<span class="cz-wait"><span class="sp3"></span>Checking ${esc(date.slice(0,5))} in Callyzer… (all reports of this day)</span>`:`<button type="button" class="cz-go" data-cz="${esc(date)}">${label}</button>`}
+function czBtn(date,label){if(TEAM)return'';if(!/^\d{2}\/\d{2}\/\d{4}$/.test(date||''))return'<span class="cz-wait">Fix the report date first: it can\'t be read, so Callyzer can\'t be checked</span>';return czBusy(date)?`<span class="cz-wait"><span class="sp3"></span>Checking ${esc(date.slice(0,5))} in Callyzer… (all reports of this day)</span>`:`<button type="button" class="cz-go" data-cz="${esc(date)}">${label}</button>`}
 function czSyncedAt(date){const CZ=DATA.callyzer||{};let best=null;for(const k in CZ){if(!k.endsWith('|'+date))continue;const m=String(CZ[k].at||'').match(/(\d{2})\/(\d{2})\/(\d{4})\s+(\d{1,2}):(\d{2})/);if(!m)continue;
   const t=new Date(`${m[3]}-${m[2]}-${m[1]}T${('0'+m[4]).slice(-2)}:${m[5]}:00+05:30`);if(!best||t>best)best=t}return best}
-function pendingDatesMissing(){const CZ=DATA.callyzer||{};const pend=allReports().filter(r=>statusOf(r)==='pending'&&r.date);
+function pendingDatesMissing(){const CZ=DATA.callyzer||{};const pend=allReports().filter(r=>statusOf(r)==='pending'&&/^\d{2}\/\d{2}\/\d{4}$/.test(fixDate(r)||''));
   return[...new Set(pend.map(r=>r.date))].filter(d=>{const any=Object.keys(CZ).some(k=>k.endsWith('|'+d));
     if(!any)return pend.some(r=>r.date===d&&r.phone>0);const sa=czSyncedAt(d);return !!sa&&pend.some(r=>r.date===d&&r.submittedAt&&new Date(r.submittedAt)>sa)})}
 function czRender(job){const el=$('#czBar');if(!LIVE){el.hidden=true;return}el.hidden=false;
@@ -1595,7 +1642,7 @@ function czRender(job){const el=$('#czBar');if(!LIVE){el.hidden=true;return}el.h
   if(job&&job.state==='failed'){el.className='cz-bar failed';el.innerHTML=`<span class="dot"></span><span class="grow"><b>Callyzer check failed</b> · ${esc(job.note||'')}</span><button type="button" class="cz-go" data-czall>Try again</button>`}
   else{el.className='cz-bar';el.innerHTML=`<span class="dot"></span><span class="grow">${job&&job.state==='done'?`<b>Callyzer checked ${esc(ds)}</b> · ${esc(job.note||'')}${ago!=null?` · ${ago<1?'just now':ago+' min ago'}`:''}`:'<b>Callyzer</b> · phone time is checked against Callyzer talk time'}${miss.length?`<br><small>${miss.length} day${miss.length>1?'s':''} with reports that came in after the last Callyzer read: ${miss.map(d=>d.slice(0,5)).join(', ')}</small>`:''}</span>${miss.length?`<button type="button" class="cz-go" data-czall>Check in Callyzer</button>`:''}`}
   const b=el.querySelector('[data-czall]');if(b)b.onclick=()=>runCallyzer(pendingDatesMissing().length?pendingDatesMissing():(job&&job.dates)||[])}
-async function runCallyzer(dates){dates=(dates||[]).filter(Boolean);if(!dates.length){toast('No report dates to check');return}
+async function runCallyzer(dates){dates=(dates||[]).filter(d=>/^\d{2}\/\d{2}\/\d{4}$/.test(d||''));if(!dates.length){toast("This report's date can't be read, so Callyzer can't be checked");return}
   $$('[data-cz],[data-czall]').forEach(b=>b.disabled=true);
   let j=null;try{j=await apiPost({action:'czCheck',pin:PIN,dates})}catch(e){}
   if(!j||!j.ok){toast(j&&j.error==='GH_TOKEN missing'?'Add the GitHub token (GH_TOKEN) to the Apps Script first':'Could not start the Callyzer robot'+(j&&j.error?': '+j.error:''));$$('[data-cz],[data-czall]').forEach(b=>b.disabled=false);return}
@@ -1865,12 +1912,31 @@ $$('dialog').forEach(d=>{d.addEventListener('click',e=>{if(e.target.closest('[da
 
 /* paste */
 $('#pasteBtnM').addEventListener('click',()=>$('#pasteBtn').click());
-$('#pasteBtn').addEventListener('click',()=>{if(document.documentElement.classList.contains('hr-locked')){openPin();return}const d=$('#pasteD');$('#pasteTxt').value='';d.showModal();try{history.pushState({v:current,dlg:1},'')}catch(e){}setTimeout(()=>$('#pasteTxt').focus(),50)});
+$('#pasteBtn').addEventListener('click',()=>{if(document.documentElement.classList.contains('hr-locked')){openPin();return}const d=$('#pasteD');$('#pasteTxt').value='';$('#pastePrev').hidden=true;PP=null;d.showModal();try{history.pushState({v:current,dlg:1},'')}catch(e){}setTimeout(()=>$('#pasteTxt').focus(),50)});
+/* What was read from the pasted message, shown before saving so a bad date or name is caught here. */
+let PP=null;const iso2d=v=>{const m=String(v||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?`${m[3]}/${m[2]}/${m[1]}`:''};const d2iso=d=>{const m=String(d||'').match(/^(\d{2})\/(\d{2})\/(\d{4})$/);return m?`${m[3]}-${m[2]}-${m[1]}`:''};
+function pastePreview(){const t=$('#pasteTxt').value.trim(),box=$('#pastePrev');if(!t){box.hidden=true;PP=null;return}
+  const keep=$('#ppDate')&&$('#ppDate').dataset.touched?$('#ppDate').value:null;
+  const p=parseReport(t);PP=p;const who=matchName(p.name),sum=FIELDS.reduce((a,[k])=>a+(p[k]||0),0);
+  const cell=(lab,val,sub,cls='')=>`<div class="${cls}"><span>${lab}</span><b>${val}</b>${sub?`<small>${sub}</small>`:''}</div>`;
+  box.hidden=false;
+  box.innerHTML=`<h4>Read from the message</h4><div class="pp-grid">
+    ${cell('Name',esc(who?who.name:(p.name||'Not found')),p.name?(who?'On the team list':'Not on the team list'):'Add a "Name -" line',p.name?(who?'ok':'bad'):'bad')}
+    ${cell('Designation',esc(p.designation||'—'),'')}
+    <div class="pp-wide ${p.date?'ok':'bad'}"><span>Date</span><input class="in" type="date" id="ppDate" value="${keep??d2iso(p.date)}" aria-label="Report date"><small>${p.date?`Read from "${esc(p.dateRaw)}"`:p.dateRaw?`Couldn't read "${esc(p.dateRaw)}": pick the date`:'No date in the message: pick it'}</small></div>
+    ${cell('Working hours',fmtL(p.claimed),'')}${cell('Phone',fmtL(p.phone),'')}${cell('Meeting',fmtL(p.meeting),'')}${cell('Zoom',fmtL(p.zoom),'')}
+    ${cell('Personal',fmtL(p.personal),'')}${cell('WhatsApp',fmtL(p.whatsapp),'')}</div>
+    <div class="pp-note ${p.claimed&&sum!==p.claimed?'bad':''}">${p.claimed&&sum!==p.claimed?`The lines add up to ${fmtL(sum)}, not ${fmtL(p.claimed)}. It's saved as sent and flagged for HR.`:`Lines add up to ${fmtL(sum)}.`}</div>`;
+  const di=$('#ppDate');di.addEventListener('change',()=>{di.dataset.touched='1'});if(keep!=null)di.dataset.touched='1'}
+let ppT=null;$('#pasteTxt').addEventListener('input',()=>{clearTimeout(ppT);ppT=setTimeout(pastePreview,180)});
 $('#pasteGo').addEventListener('click',async()=>{const t=$('#pasteTxt').value.trim();if(!t){toast('Paste the report first');return}
-  const p=parseReport(t);if(!p.name){toast("Couldn't find a Name line");return}
-  const rep={...p,id:'wa'+Date.now(),source:'WhatsApp message',submittedAt:new Date().toISOString()};
+  const kept=$('#ppDate')?$('#ppDate').value:'';pastePreview();if(kept)$('#ppDate').value=kept;const p=PP;if(!p.name){toast("Couldn't find a Name line");return}
+  const date=iso2d($('#ppDate').value);if(!date){toast('Pick the report date first');$('#ppDate').focus();return}
+  const who=matchName(p.name);
+  const rep={...p,date,name:who?who.name:p.name,id:'wa'+Date.now(),source:'WhatsApp message',submittedAt:new Date().toISOString()};delete rep.dateRaw;
   try{await submitReport(rep,[]);if(LIVE)await refreshReports(false);}catch(e){toast('Could not save to the sheet');return}
-  closeDlg($('#pasteD'));qFilter='pending';$$('#qTabs button').forEach(x=>x.setAttribute('aria-selected',x.dataset.f==='pending'));show('verify',true);renderQueue();toast(`${p.name}'s report saved and checked`)});
+  if(LIVE)setTimeout(()=>czPoll(true),400);
+  closeDlg($('#pasteD'));qFilter='pending';$$('#qTabs button').forEach(x=>x.setAttribute('aria-selected',x.dataset.f==='pending'));show('verify',true);renderQueue();toast(`${rep.name}'s report saved. Callyzer check started`)});
 
 /* =========================================================
    Report form (sales)

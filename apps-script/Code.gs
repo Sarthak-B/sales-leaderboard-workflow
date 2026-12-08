@@ -310,7 +310,10 @@ function submit(r, shotIds) {
   reportsSheet().appendRow([id, "'" + (r.submittedAt || new Date().toISOString()), r.source || 'Report form', r.name, r.designation || '', "'" + (r.date || ''),
     toDur(r.claimed), toDur(r.phone), toDur(r.meeting), toDur(r.zoom), toDur(r.personal), toDur(r.whatsapp), r.note || '', r.zoomLinks || '',
     shotIds.join(',') || (r.waNA ? 'N/A' : ''), r.raw || '', 'pending', '', '', '', '', '']);
-  return { ok: true, id: id, shotIds: shotIds };
+  // Start the Callyzer check for that day straight away, so HR finds it already checked.
+  let cz = null;
+  try { if (/^\d{2}\/\d{2}\/\d{4}$/.test(r.date || '')) cz = triggerCallyzer([r.date]); } catch (e) { cz = { ok: false, error: String(e) }; }
+  return { ok: true, id: id, shotIds: shotIds, cz: cz && cz.ok ? (cz.job || true) : null };
 }
 
 function findRow(id) {
