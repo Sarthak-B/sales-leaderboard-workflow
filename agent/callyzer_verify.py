@@ -8,7 +8,7 @@ Started from the HR desk ("Check in Callyzer") through GitHub Actions. For each 
   4. Call Method = Phone Call → Apply → read the Employee Summary table
   5. Call Method = WhatsApp Call → Apply → read it again
   6. Focus hours: time 9:45 AM – 2:00 PM, all calls → Apply → Working Hours (target 2h 30m)
-  7. Add up every number a person uses (e.g. both of Shivam's numbers)
+  7. Add up every number a person uses (e.g. both of Ravi's numbers)
 
 …and saves per person per day: calls, connected calls, talk time (Conn. Calls Duration),
 working hours, idle hours, WhatsApp calls / talk time → "Callyzer" tab of the HR sheet.
@@ -50,7 +50,7 @@ def secs(t: str) -> int:
 
 
 def split_employee(cell: str) -> tuple[str, str]:
-    """'Sourav Kumar (+91-7060162221)' -> ('Sourav Kumar', '+917060162221')"""
+    """'Ravi Kumar (+91-9000000110)' -> ('Ravi Kumar', '+919000000110')"""
     m = re.match(r"^\s*(.*?)\s*\(\s*(\+?[\d\- ]+)\s*\)\s*$", str(cell or ""))
     if not m:
         return str(cell or "").strip(), ""
@@ -75,7 +75,8 @@ def num(v) -> int:
 FOCUS_FROM, FOCUS_TO, FOCUS_TARGET = (9, 45), (14, 0), 150 * 60   # 9:45 AM – 2:00 PM, needs 2h 30m
 
 
-def summarise(date: str, phone: list[dict], wa: list[dict], aliases: dict, focus: list[dict] | None = None) -> tuple[list[dict], list[dict]]:
+def summarise(date: str, phone: list[dict], wa: list[dict], aliases: dict, focus: list[dict] | None = None,
+              history: list[dict] | None = None) -> tuple[list[dict], list[dict]]:
     people: dict[str, dict] = {}
 
     def slot(row):
@@ -84,7 +85,8 @@ def summarise(date: str, phone: list[dict], wa: list[dict], aliases: dict, focus
         if not k:
             return None
         p = people.setdefault(k, {"date": date, "name": k, "numbers": [], "calls": 0, "connected": 0, "talkSec": 0,
-                                  "workSec": 0, "idleSec": 0, "waCalls": 0, "waTalkSec": 0, "focusSec": 0})
+                                  "workSec": 0, "idleSec": 0, "waCalls": 0, "waTalkSec": 0, "focusSec": 0,
+                                  "recCalls": 0, "recMissing": 0, "recList": []})
         if number and number not in p["numbers"]:
             p["numbers"].append(number)
         return p
@@ -106,8 +108,21 @@ def summarise(date: str, phone: list[dict], wa: list[dict], aliases: dict, focus
         p = slot(r)
         if p:
             p["focusSec"] += secs(r.get("Working Hours"))
+    if history is not None:
+        for c in history:
+            p = slot({"Employee": split_employee(c.get("emp", ""))[0]})   # name only: numbers come from the summary
+            if p:
+                p["recCalls"] += 1
+                if c.get("missing"):
+                    p["recMissing"] += 1
+                    if len(p["recList"]) < 3:
+                        to = re.sub(r"^\s*Unknown\s*", "", str(c.get("to", ""))).strip(" ()")
+                        when = re.sub(r"^.*?,\s*", "", str(c.get("at", "")))
+                        p["recList"].append(f"{when} to {to}".strip())
     for p in people.values():
         p["focusMet"] = p["focusSec"] >= FOCUS_TARGET
+        if history is None:
+            p["recCalls"] = p["recMissing"] = None
     rows = [p for p in people.values() if p["calls"] or p["waCalls"] or p["focusSec"]]
     return rows, [{"name": p["name"], "numbers": p["numbers"]} for p in people.values()]
 
@@ -348,6 +363,92 @@ def pick_method(page, method: str) -> None:
     page.locator("body").click(position={"x": 5, "y": 5})
 
 
+MIN_CALL_SECS = 15   # HR's rule: only calls longer than 15 seconds count
+
+
+def set_min_duration(page, seconds: int) -> None:
+    """Select Duration = Greater than <seconds> (what HR sets in Periodic Reports)."""
+    step(f"Duration > {seconds}s")
+    box = page.locator("div.form-group").filter(has=page.get_by_text(re.compile(r"^\s*Select\s+Duration\s*$"))).first
+    click(page, box.locator(".dropdown-btn"), "Select Duration")
+    page.wait_for_timeout(300)
+    items = box.locator("li.multiselect-item-checkbox")
+    for i in range(items.count()):
+        it = items.nth(i)
+        want = it.inner_text().strip().lower() == "greater than"
+        if it.locator("input[type=checkbox]").is_checked() != want:
+            it.click()
+            page.wait_for_timeout(200)
+    page.locator("body").click(position={"x": 5, "y": 5})
+    inp = page.locator("#fromDuration")
+    inp.wait_for(state="visible", timeout=10000)
+    inp.fill(str(seconds))
+
+
+def open_tab(page, name: str) -> None:
+    tab = page.locator("a, li, span, div, button").filter(has_text=re.compile(rf"^\s*{re.escape(name)}\s*$")).filter(visible=True).last
+    click(page, tab, f"{name} tab")
+    page.wait_for_timeout(2500)
+
+
+READ_HISTORY = r"""() => {
+  const vis = e => !!(e && e.offsetParent);
+  const head = [...document.querySelectorAll('.data-grid-table--header')].filter(vis).pop();
+  const body = [...document.querySelectorAll('.data-grid-table--body')].filter(vis).pop();
+  if (!head || !body) return {error: 'Call History table not found'};
+  const hcells = [...head.querySelectorAll('tr')].pop();
+  const labels = hcells ? [...hcells.children].map(c => c.innerText.replace(/\s+/g, ' ').trim()) : [];
+  const col = re => labels.findIndex(l => re.test(l));
+  const iE = col(/^Employee/i), iT = col(/^To Number/i), iW = col(/^Call Time/i), iD = col(/^Duration/i);
+  if (iE < 0 || iD < 0) return {error: 'Call History columns changed: ' + labels.join(', ')};
+  const rows = [...body.querySelectorAll('tr')].filter(r => r.children.length > Math.max(iE, iD)).map(r => {
+    const c = [...r.children].map(x => x.innerText.replace(/\s+/g, ' ').trim());
+    return {emp: c[iE] || '', to: iT >= 0 ? c[iT] : '', at: iW >= 0 ? c[iW] : '', dur: c[iD] || '', missing: /not\s*found/i.test(c[iD] || '')};
+  });
+  const info = [...document.querySelectorAll('.data-grid-pagination')].filter(vis).map(e => e.innerText).join(' ');
+  const m = info.match(/(\d+)\s*-\s*(\d+)\s*of\s*(\d+)/);
+  return {rows, pager: m ? [+m[1], +m[2], +m[3]] : null};
+}"""
+
+
+def read_history(page) -> list[dict]:
+    """Call History with the current filters: every call, and whether its recording exists."""
+    step("Read Call History (recordings)")
+    open_tab(page, "Call History")
+    sel = page.locator(".data-grid-pagination select").filter(visible=True).last
+    if sel.count():
+        try:
+            sel.select_option("100")
+            page.wait_for_timeout(2500)
+        except Exception:
+            pass
+    calls: list[dict] = []
+    seen_first = None
+    for _ in range(60):   # up to 6,000 calls a day
+        t = page.evaluate(READ_HISTORY)
+        if t.get("error"):
+            raise RuntimeError(t["error"])
+        first = (t["rows"][0]["emp"] + t["rows"][0]["at"]) if t["rows"] else ""
+        if first and first == seen_first:   # page did not change
+            break
+        seen_first = first
+        calls += t["rows"]
+        pg = t.get("pager")
+        if not pg or pg[1] >= pg[2]:
+            break
+        nxt = page.locator(".data-grid-pagination button:has(i.la-angle-right)").filter(visible=True).last
+        if not nxt.count() or nxt.is_disabled():
+            break
+        nxt.click()
+        for _ in range(15):
+            page.wait_for_timeout(600)
+            t2 = page.evaluate(READ_HISTORY)
+            if t2.get("rows") and (t2["rows"][0]["emp"] + t2["rows"][0]["at"]) != seen_first:
+                break
+    open_tab(page, "Summary")
+    return calls
+
+
 def read_summary(page) -> list[dict]:
     step("Apply and read Employee Summary")
     before = page.evaluate("() => (document.querySelector('.data-grid-table--body') || {}).innerText || ''")
@@ -421,22 +522,25 @@ def main() -> int:
                 pick_date(page, 1, d)
                 set_time(page, 0, 0, 0)
                 set_time(page, 1, 23, 59)
+                set_min_duration(page, MIN_CALL_SECS)    # HR counts only calls over 15 seconds
                 pick_method(page, "Phone Call")
                 phone = read_summary(page)
+                history = read_history(page)             # recordings for those same calls
                 pick_method(page, "WhatsApp Call")
                 wa = read_summary(page)
                 set_time(page, 0, *FOCUS_FROM)          # focus hours: 9:45 AM – 2:00 PM, all calls
                 set_time(page, 1, *FOCUS_TO)
                 pick_method(page, "all")
                 focus = read_summary(page)
-                rows, cts = summarise(d.strftime("%d/%m/%Y"), phone, wa, aliases, focus)
+                rows, cts = summarise(d.strftime("%d/%m/%Y"), phone, wa, aliases, focus, history)
                 for c in cts:
                     contacts.setdefault(c["name"], set()).update(c["numbers"])
                 res = desk({"action": "callyzer", "rows": rows, "contacts": []})
                 if not res.get("ok"):
                     raise RuntimeError("HR desk refused the rows: " + str(res.get("error")))
                 saved += len(rows)
-                print(f"{d:%d/%m}: {len(phone)} numbers read → {len(rows)} people with calls")
+                print(f"{d:%d/%m}: {len(phone)} numbers read → {len(rows)} people with calls; "
+                      f"{len(history)} calls over {MIN_CALL_SECS}s, {sum(1 for c in history if c['missing'])} without a recording")
             desk({"action": "callyzer", "rows": [], "contacts": [{"name": k, "numbers": sorted(v)} for k, v in contacts.items()]})
             ctx.storage_state(path=state_file)
             browser.close()

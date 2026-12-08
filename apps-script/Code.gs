@@ -538,15 +538,17 @@ const fmtHM = sec => { const m = Math.round((Number(sec) || 0) / 60); return Mat
 
 /* ---- Callyzer tab: one row per person per day (all their numbers added together) ---- */
 const CZ_COLS = ['Key', 'Date', 'Name', 'Numbers', 'Calls', 'Connected calls', 'Talk time', 'Working hours', 'Idle', 'WhatsApp calls', 'WhatsApp talk', 'Updated at',
-  'Focus hours (9:45 AM-2 PM)', 'Focus 2h 30m'];
+  'Focus hours (9:45 AM-2 PM)', 'Focus 2h 30m', 'Calls over 15s', 'Recordings missing', 'Missing recordings (first 3)'];
 function callyzerSheet() {
   const sh = tabOf('Callyzer', CZ_COLS, '#F5A623');
-  if (sh.getLastColumn() < CZ_COLS.length) {   // older tab: add the focus-hours columns
+  if (sh.getMaxColumns() < CZ_COLS.length) sh.insertColumnsAfter(sh.getMaxColumns(), CZ_COLS.length - sh.getMaxColumns());
+  if (sh.getLastColumn() < CZ_COLS.length) {   // older tab: add the newer columns (focus hours, recordings)
     sh.getRange(1, 1, 1, CZ_COLS.length).setValues([CZ_COLS]).setFontWeight('bold').setBackground('#0B1410').setFontColor('#FFFFFF');
     sh.getRange(1, 1, sh.getMaxRows(), CZ_COLS.length).setNumberFormat('@');
   }
-  const rules = sh.getConditionalFormatRules().filter(r => !r.getRanges().some(g => g.getColumn() === CZ_COLS.length));
-  const col = sh.getRange(2, CZ_COLS.length, sh.getMaxRows() - 1, 1);
+  const fc = CZ_COLS.indexOf('Focus 2h 30m') + 1;
+  const rules = sh.getConditionalFormatRules().filter(r => !r.getRanges().some(g => g.getColumn() === fc || g.getColumn() === CZ_COLS.length));
+  const col = sh.getRange(2, fc, sh.getMaxRows() - 1, 1);
   rules.push(SpreadsheetApp.newConditionalFormatRule().whenTextStartsWith('Short').setBackground('#FDECEC').setFontColor('#C2343A').setRanges([col]).build());
   rules.push(SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo('Met').setBackground('#E8F8EC').setFontColor('#0E7A25').setRanges([col]).build());
   sh.setConditionalFormatRules(rules);
@@ -562,7 +564,8 @@ function saveCallyzer(rows, contacts) {
     const row = [key, r.date, r.name, (r.numbers || []).join(', '), String(r.calls || 0), String(r.connected || 0),
       fmtHM(r.talkSec), fmtHM(r.workSec), fmtHM(r.idleSec), String(r.waCalls || 0), fmtHM(r.waTalkSec), at,
       r.focusSec == null ? '' : fmtHM(r.focusSec),
-      r.focusSec == null ? '' : (r.focusSec >= 9000 ? 'Met' : 'Short by ' + fmtHM(9000 - r.focusSec).replace(/^0h /, ''))];
+      r.focusSec == null ? '' : (r.focusSec >= 9000 ? 'Met' : 'Short by ' + fmtHM(9000 - r.focusSec).replace(/^0h /, '')),
+      r.recCalls == null ? '' : String(r.recCalls), r.recMissing == null ? '' : String(r.recMissing), (r.recList || []).join('; ')];
     if (key in idx) vals[idx[key]] = row; else { idx[key] = vals.length; vals.push(row); }
   });
   if (vals.length) sh.getRange(2, 1, vals.length, CZ_COLS.length).setValues(vals);
@@ -578,7 +581,8 @@ function readCallyzer() {
   sh.getRange(2, 1, sh.getLastRow() - 1, CZ_COLS.length).getDisplayValues().forEach(function (r) {
     if (!r[0]) return;
     o[r[0]] = { numbers: r[3], calls: +r[4] || 0, connected: +r[5] || 0, talk: minOf(r[6]), work: minOf(r[7]), idle: minOf(r[8]), waCalls: +r[9] || 0, waTalk: minOf(r[10]), at: r[11],
-      focus: minOf(r[12]), focusMet: r[13] === 'Met' ? true : r[13] ? false : null };
+      focus: minOf(r[12]), focusMet: r[13] === 'Met' ? true : r[13] ? false : null,
+      recCalls: r[14] === '' ? null : +r[14] || 0, recMissing: r[15] === '' ? null : +r[15] || 0, recList: r[16] || '' };
   });
   return o;
 }
@@ -836,7 +840,7 @@ function myReports(name) {
   const reports = listReports().filter(r => personKey(r.name) === k)
     .map(r => Object.assign({}, r, { msg: r.msg ? { status: r.msg.status, at: r.msg.at, message: r.msg.message } : null, lb: '' }));
   const pick = (obj, ok) => { const o = {}; Object.keys(obj || {}).forEach(x => { if (ok(x.split('|')[0])) o[x] = obj[x]; }); return o; };
-  const czOk = n => n === k || (team.indexOf(n) < 0 && n.length >= 4 && lev(n, k) <= 2);   // Callyzer spelling (Sahnawaz)
+  const czOk = n => n === k || (team.indexOf(n) < 0 && n.length >= 4 && lev(n, k) <= 2);   // Callyzer spelling a letter or two off
   return { ok: true, reports: reports, data: {
     snapshot: data.snapshot, roster: (data.roster || []).filter(x => x.key === k), aliases: {},
     discipline: pick(data.discipline, n => n === k), zoomReport: pick(data.zoomReport, n => n === k), zoomSince: data.zoomSince,

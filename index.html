@@ -1427,9 +1427,10 @@ function verify(r){
   /* Phone vs Callyzer talk time (connected-call duration, all of the person's numbers added) */
   const CZ=DATA.callyzer||{},cz=czFor(key,date),czDay=Object.keys(CZ).some(k=>k.endsWith('|'+date)),TOL=10;
   let phsrc,phres;
-  if(cz&&cz.talk!=null){const over=r.phone-cz.talk;
-    phres=!r.phone&&!cz.talk?'ok':over<=TOL?'ok':over<=30?'warn':'bad';
-    phsrc=`Callyzer talk time <b>${fmtL(cz.talk)}</b>${over>TOL?` · claimed <b>${fmtL(over)}</b> more`:''}<small>${cz.connected} of ${cz.calls} calls connected · Callyzer working hours ${fmtL(cz.work||0)} · idle ${fmtL(cz.idle||0)}${cz.at?' · synced '+esc(cz.at.split(' ')[1]||cz.at):''}</small>`}
+  /* Phone = Callyzer WORKING HOURS of all the person's numbers added together (calls over 15s), as HR reads it */
+  if(cz&&cz.work!=null){const work=cz.work||0,over=r.phone-work,nums=String(cz.numbers||'').split(',').filter(x=>x.trim()).length;
+    phres=!r.phone&&!work?'ok':over<=TOL?'ok':over<=30?'warn':'bad';
+    phsrc=`Callyzer working hours <b>${fmtL(work)}</b>${nums>1?` (${nums} numbers together)`:''}${over>TOL?` · claimed <b>${fmtL(over)}</b> more`:''}<small>${cz.calls} calls, ${cz.connected} connected · talk time ${fmtL(cz.talk||0)} · idle ${fmtL(cz.idle||0)}${cz.at?' · synced '+esc(cz.at.split(' ')[1]||cz.at):''}</small>`}
   else if(czDay){const sa=czSyncedAt(date),late=sa&&r.submittedAt&&new Date(r.submittedAt)>sa;phres=r.phone?(late?'pend':'bad'):'ok';
     phsrc=(r.phone?'<b>No calls in Callyzer</b> for this person on this day':'None claimed, none in Callyzer')+`<small>${sa?'Callyzer read at '+sa.toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'})+(late?'. This report came in after that, so it is being checked again':''):''}</small>`+(LIVE?`<small>${czBtn(date,'Check again')}</small>`:'')}
   else{phres=r.phone?'pend':'ok';phsrc=`Not checked in Callyzer yet<small>${LIVE?czBtn(date,'Check in Callyzer'):'The Callyzer robot fills this in'}</small>`}
@@ -1440,6 +1441,14 @@ function verify(r){
     C.push({f:'Focus hours',fk:'focus',claim:'9:45 AM – 2 PM',src:`Callyzer working hours in that window: <b>${fmtL(cz.focus)}</b>${short>0?` · <b>${fmtL(short)} short</b> of 2h 30m`:''}<small>${short>0?'Incomplete focus hours: gets a marking':'Focus hours complete (2h 30m or more)'}</small>`,res:short>0?'bad':'ok'})}
   else if(!cz&&czDay)C.push({f:'Focus hours',fk:'focus',claim:'9:45 AM – 2 PM',src:`<b>Not found in Callyzer</b> on this day, so 0m of working hours<small>Needs 2h 30m between 9:45 AM and 2 PM. ${TEAM?'If you use a different name in Callyzer, tell HR':'If they use another name in Callyzer, add it to the name aliases'}</small>`,res:'bad'});
   else C.push({f:'Focus hours',fk:'focus',claim:'9:45 AM – 2 PM',src:cz?'Not read yet<small>Press Check again to read focus hours</small>':'Not checked in Callyzer yet<small>Needs 2h 30m of Callyzer working hours between 9:45 AM and 2 PM</small>',res:'pend'});
+  /* Call recordings: Callyzer Call History, calls over 15s, all the person's numbers */
+  if(cz&&cz.recCalls!=null){const n=cz.recCalls,m=cz.recMissing||0,list=String(cz.recList||'').split(';').map(x=>x.trim()).filter(Boolean);
+    C.push({f:'Call recordings',fk:'rec',claim:n?`${n} call${n>1?'s':''}`:'—',
+      src:!n?'No calls over 15 seconds in Callyzer':!m?`All ${n} recordings found<small>Calls over 15 seconds, every number</small>`
+        :m<=3?`<b>${m} recording${m>1?'s':''} missing</b><small>${list.map(esc).join(' · ')||''}${list.length?' · ':''}${n-m} of ${n} calls over 15s have a recording</small>`
+        :`<b>Majority of call recordings not found</b><small>${m} of ${n} calls over 15 seconds have no recording</small>`,
+      res:!n||!m?'ok':m<=3?'warn':'bad'})}
+  else if(cz||czDay)C.push({f:'Call recordings',fk:'rec',claim:'—',src:`Not read yet<small>${LIVE&&!TEAM?czBtn(date,'Check again'):'Read with the next Callyzer check'}</small>`,res:'pend'});
   C.push({f:'Meeting',k:'meeting',claim:fmtL(r.meeting),src:'No meeting log in the sheets<small>HR confirms</small>',res:r.meeting?'pend':'ok'});
   const zr=key&&DATA.zoomReport&&DATA.zoomReport[`${key}|${date}`],pzZ=(DATA.personal||[]).filter(p=>p.key===key&&p.date===date),pzMin=pzZ.reduce((a,p)=>a+p.min,0);
   let zsrc,zres;
@@ -1577,7 +1586,8 @@ function buildMsg(r,v){const first=String(r.name||'').split(' ')[0]||'there';
   const lines=v.C.filter(c=>c.res==='bad'||c.res==='warn'||lineRes(r,c)==='notc').map(c=>{
     if(decidable(r,c))return `• ${c.f}: you reported ${c.claim}, but there's no record of it. Please send proof.`;
     if(c.fk==='focus'){const cz=czFor(keyOf(r.name),r.date);if(cz&&cz.focus!=null)return `• Focus hours: Callyzer shows ${fmtL(cz.focus)} of working time between 9:45 AM and 2 PM. It needs to be at least 2h 30m.`;return null}
-    if(c.k==='phone'){const cz=czFor(keyOf(r.name),r.date);if(cz&&cz.talk!=null)return `• Phone: you reported ${fmtL(r.phone)}, but Callyzer shows ${fmtL(cz.talk)} of talk time.`}
+    if(c.k==='phone'){const cz=czFor(keyOf(r.name),r.date);if(cz&&cz.work!=null)return `• Phone: you reported ${fmtL(r.phone)}, but Callyzer shows ${fmtL(cz.work||0)} of working hours across your numbers.`}
+    if(c.fk==='rec'){const cz=czFor(keyOf(r.name),r.date);if(cz&&cz.recMissing){return cz.recMissing>3?`• Call recordings: most of your call recordings were not found in Callyzer (${cz.recMissing} of ${cz.recCalls} calls over 15 seconds). Please check call recording is on.`:`• Call recordings: ${cz.recMissing} recording${cz.recMissing>1?'s are':' is'} missing in Callyzer${cz.recList?' ('+cz.recList+')':''}.`}return null}
     return `• ${c.f}: you reported ${c.claim}. ${plain(c.src)}.`.replace(/\.\.$/,'.')});
   lines.splice(0,lines.length,...lines.filter(Boolean));
   return `Hi ${first}, HR has sent back your report for ${r.date||'the day'}.\n\n${lines.length?'Please check these and send it again:\n'+lines.join('\n'):'Please check your report and send it again.'}\n\nThanks,\nHR · FlexiFunnels`}
@@ -1601,7 +1611,7 @@ function renderFrom(){const w=$('#sbFromWrap');if(!LIVE||!WA||!WA.slots){w.hidde
   $('#sbFromNote').textContent=sel&&sel.state==='ready'?'Sent within about 10 minutes.':'This number isn\'t linked yet: the message waits and goes out once it is (Link this number on the desk).'}
 $('#sbFrom').addEventListener('click',e=>{const b=e.target.closest('[data-from]');if(!b)return;sbFrom=+b.dataset.from;try{localStorage.setItem('hr3.wafrom',sbFrom)}catch(x){}renderFrom();try{tick()}catch(x){}});
 function keyOf(n){return String(n||'').trim().toLowerCase().split(/\s+/)[0]}
-/* Callyzer row for a person/day. Callyzer sometimes spells a name differently (Sahnawaz vs Shahnawaz):
+/* Callyzer row for a person/day. Callyzer sometimes spells a name a letter or two differently:
    allow a near match (1–2 letters) only when that Callyzer name is not itself someone on the team. */
 function lev(a,b){const d=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let p=d[0];d[0]=i;for(let j=1;j<=b.length;j++){const t=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t}}return d[b.length]}
 function czFor(key,date){const CZ=DATA.callyzer||{};if(!key||!date)return null;if(CZ[`${key}|${date}`])return CZ[`${key}|${date}`];
