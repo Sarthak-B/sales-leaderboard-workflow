@@ -366,20 +366,22 @@ def pick_method(page, method: str) -> None:
 MIN_CALL_SECS = 15   # HR's rule: only calls longer than 15 seconds count
 
 
-def set_min_duration(page, seconds: int) -> None:
-    """Select Duration = Greater than <seconds> (what HR sets in Periodic Reports)."""
-    step(f"Duration > {seconds}s")
+def set_min_duration(page, seconds: int | None) -> None:
+    """Select Duration = Greater than <seconds> (HR's Call History filter); None clears it."""
+    step(f"Duration > {seconds}s" if seconds else "Duration filter off")
     box = page.locator("div.form-group").filter(has=page.get_by_text(re.compile(r"^\s*Select\s+Duration\s*$"))).first
     click(page, box.locator(".dropdown-btn"), "Select Duration")
     page.wait_for_timeout(300)
     items = box.locator("li.multiselect-item-checkbox")
     for i in range(items.count()):
         it = items.nth(i)
-        want = it.inner_text().strip().lower() == "greater than"
+        want = bool(seconds) and it.inner_text().strip().lower() == "greater than"
         if it.locator("input[type=checkbox]").is_checked() != want:
             it.click()
             page.wait_for_timeout(200)
     page.locator("body").click(position={"x": 5, "y": 5})
+    if not seconds:
+        return
     inp = page.locator("#fromDuration")
     inp.wait_for(state="visible", timeout=10000)
     inp.fill(str(seconds))
@@ -522,10 +524,13 @@ def main() -> int:
                 pick_date(page, 1, d)
                 set_time(page, 0, 0, 0)
                 set_time(page, 1, 23, 59)
-                set_min_duration(page, MIN_CALL_SECS)    # HR counts only calls over 15 seconds
                 pick_method(page, "all")                 # Call Method left blank, exactly as HR reads it
-                phone = read_summary(page)               # working hours of every number of every person
-                history = read_history(page)             # recordings for those same calls
+                set_min_duration(page, None)
+                phone = read_summary(page)               # Employee Summary: working hours of every number
+                set_min_duration(page, MIN_CALL_SECS)    # Call History: calls longer than 15 seconds
+                read_summary(page)                       # (Apply)
+                history = read_history(page)             # recordings of those calls
+                set_min_duration(page, None)
                 pick_method(page, "WhatsApp Call")
                 wa = read_summary(page)
                 set_time(page, 0, *FOCUS_FROM)          # focus hours: 9:45 AM – 2:00 PM, all calls
