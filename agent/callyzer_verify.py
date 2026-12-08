@@ -396,7 +396,7 @@ READ_HISTORY = r"""() => {
   const head = [...document.querySelectorAll('.data-grid-table--header')].filter(vis).pop();
   const body = [...document.querySelectorAll('.data-grid-table--body')].filter(vis).pop();
   if (!head || !body) return {error: 'Call History table not found'};
-  const hcells = [...head.querySelectorAll('tr')].pop();
+  const hcells = [...head.querySelectorAll('tr')].find(tr => /Employee/i.test(tr.innerText) && /Duration/i.test(tr.innerText));
   const labels = hcells ? [...hcells.children].map(c => c.innerText.replace(/\s+/g, ' ').trim()) : [];
   const col = re => labels.findIndex(l => re.test(l));
   const iE = col(/^Employee/i), iT = col(/^To Number/i), iW = col(/^Call Time/i), iD = col(/^Duration/i);
