@@ -523,8 +523,8 @@ def main() -> int:
                 set_time(page, 0, 0, 0)
                 set_time(page, 1, 23, 59)
                 set_min_duration(page, MIN_CALL_SECS)    # HR counts only calls over 15 seconds
-                pick_method(page, "Phone Call")
-                phone = read_summary(page)
+                pick_method(page, "all")                 # Call Method left blank, exactly as HR reads it
+                phone = read_summary(page)               # working hours of every number of every person
                 history = read_history(page)             # recordings for those same calls
                 pick_method(page, "WhatsApp Call")
                 wa = read_summary(page)
