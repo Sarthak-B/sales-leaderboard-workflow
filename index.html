@@ -552,6 +552,9 @@ dialog.dial-d::backdrop{background:rgba(5,6,9,.7);backdrop-filter:blur(6px)}
 .pp-grid small{display:block;font-size:11.5px;color:var(--ink-3)}.pp-grid .bad b,.pp-grid .bad small{color:var(--coral)}.pp-grid .ok small{color:var(--acid)}
 .pp-grid input[type=date]{width:100%;padding:6px 8px;font-size:14px}
 .pp-wide{grid-column:span 2}
+.pp-one+.pp-one{margin-top:14px;padding-top:14px;border-top:1px dashed var(--line-2)}
+.pp-n{font:700 12px var(--body);color:var(--acid);margin-bottom:8px;letter-spacing:.06em;text-transform:uppercase}
+.paste-prev{max-height:46vh;overflow:auto}
 .pp-note{margin-top:10px;font-size:12.5px;color:var(--ink-3)}.pp-note.bad{color:var(--coral)}
 @media (max-width:600px){.pp-grid{grid-template-columns:repeat(2,1fr)}}
 dialog.paste-d{margin:auto;border:1px solid var(--line-2);border-radius:24px;background:var(--bg-2);color:var(--ink);padding:28px;width:min(620px,94vw)}
@@ -1300,27 +1303,50 @@ function normDate(raw,ref){
   m=s.match(/^(\d{1,2})$/);if(m)return out(+m[1],now.getMonth()+1,undefined);   // just a day: this month (or last)
   return'';
 }
-/* Each line: a known label at the start, then the value. First match of each label wins. */
+/* Each line: a known label at the start, then the value. A label with no value (a heading like
+   "*Working Hours*") is skipped so the real line below it still counts. */
 const LABELS=[
-  ['name',/^(?:name|full\s*name|performer\s*name)\b/],
-  ['designation',/^(?:designation|desig|role|post)\b/],
-  ['date',/^(?:date|dated|day)\b/],
-  ['claimed',/^(?:total\s*)?(?:working|work)(?:\s*(?:hours?|hrs?|time))?\b|^total\s*(?:hours?|hrs?|time)\b/],
-  ['whatsapp',/^(?:whats\s*app|wa)(?:\s*calls?)?\b/],
-  ['zoom',/^zoom(?:\s*(?:calls?|meetings?))?\b/],
-  ['personal',/^personal(?:\s*(?:calls?|zoom))?\b/],
-  ['meeting',/^(?:meetings?|meet)(?:\s*calls?)?\b/],
-  ['phone',/^(?:phone|calls?|calling|callyzer|mobile)(?:\s*(?:calls?|time))?\b/]];
+  ['name',/^(?:name|full\s*name|employee(?:\s*name)?|performer\s*name|bda\s*name|agent(?:\s*name)?)\b/],
+  ['designation',/^(?:designation|desig|role|post|position)\b/],
+  ['date',/^(?:date|dated|report\s*date|day)\b/],
+  ['claimed',/^(?:total\s*)?(?:working|work|login|office)(?:\s*(?:hours?|hrs?|time))?\b|^total(?!\s*(?:calls?|clients?|leads?|dials?|connected|business|units?|sales?))(?:\s*(?:hours?|hrs?|time))?\b/],
+  ['whatsapp',/^(?:whats\s*app|wa|wapp)(?:\s*(?:calls?|call\s*time|time))?\b/],
+  ['zoom',/^(?:zoom|video)(?:\s*(?:calls?|meetings?|time))?\b/],
+  ['personal',/^personal(?:\s*(?:calls?|zoom|meetings?|time))?\b/],
+  ['meeting',/^(?:meetings?|meet|google\s*meet|gmeet|client\s*meetings?)(?:\s*(?:calls?|time))?\b/],
+  ['phone',/^(?:phone|calls?|calling|callyzer|mobile|dialer|tele\s*calling|talk\s*time)(?:\s*(?:calls?|time|hours?))?\b/]];
+/* WhatsApp copy-paste puts "[12:43 PM, 08/12/2026] Name: " (or "08/12/26, 12:43 pm - Name: ") before each message. */
+const WA_PREFIX=/^\s*(?:\[\s*\d{1,2}[:.]\d{2}(?:\s*[ap]\.?\s*m\.?)?\s*,\s*\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\s*\]|\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\s*,\s*\d{1,2}[:.]\d{2}(?:\s*[ap]\.?\s*m\.?)?\s*[-–])\s*[^:\n]{1,60}?:\s*/i;
+function cleanLine(line){return String(line||'').replace(WA_PREFIX,'').replace(/[*_~]/g,' ').replace(/^[^A-Za-z0-9]+/,'').replace(/^\d+\s*[.)]\s*/,'').replace(/\s+/g,' ').trim()}
+function parseOne(lines,ref){
+  const r={name:'',designation:'',date:'',claimed:0,phone:0,meeting:0,zoom:0,personal:0,whatsapp:0,dateRaw:''},seen={};
+  let hits=0;
+  for(const line of lines){const l=cleanLine(line);if(!l)continue;const low=l.toLowerCase();
+    for(const[k,re]of LABELS){const m=low.match(re);if(!m)continue;
+      const val=l.slice(m[0].length).replace(/^\s*[-:–—=.>|]+\s*/,'').trim();
+      if(!val||seen[k])break;                       // heading without a value, or already read
+      if(k==='name'||k==='designation'){r[k]=val.replace(/\s*[-–(].*$/,'').trim()||val;seen[k]=1;hits++}
+      else if(k==='date'){const d=normDate(val,ref);if(d||!r.dateRaw)r.dateRaw=val;if(d){r.date=d;seen[k]=1;hits++}}
+      else{const v=parseDur(val);if(v||/^(0|-|–|nil|na|n\/a|none|no|zero)\b/i.test(val)){r[k]=v;seen[k]=1;hits++}}
+      break}}
+  r.hits=hits;return r}
+/** One pasted text → one or more reports (several "Performer Details" can be pasted together). */
+function parseReports(txt){
+  const raw=String(txt||'');let ref=null;const pm=raw.match(/\[\s*\d{1,2}[:.]\d{2}(?:\s*[ap]\.?\s*m\.?)?\s*,\s*(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})\s*\]/i);
+  const am=pm?null:raw.match(/^\s*(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})\s*,\s*\d{1,2}[:.]\d{2}/m),dm=pm?[0,pm[1],pm[2],pm[3]]:am;
+  if(dm){const y=+dm[3]<100?2000+ +dm[3]:+dm[3];ref=new Date(y,+dm[2]-1,+dm[1],23,0)}
+  const lines=raw.split(/\r?\n/),blocks=[];let cur=[],curHasName=false;
+  const flush=()=>{if(cur.join('').trim())blocks.push(cur);cur=[];curHasName=false};
+  for(const line of lines){const l=cleanLine(line).toLowerCase();
+    const isStart=/^performer\s*details/.test(l)||(/^(?:name|employee(?:\s*name)?|performer\s*name)\b\s*[-:–]?\s*\S/.test(l)&&curHasName);
+    if(isStart)flush();
+    if(/^(?:name|employee(?:\s*name)?|performer\s*name)\b\s*[-:–]?\s*\S/.test(l))curHasName=true;
+    cur.push(line)}
+  flush();
+  const out=blocks.map(b=>({...parseOne(b,ref),raw:b.join('\n').trim()})).filter(r=>r.name||r.hits>=2);
+  return out}
+function parseReport(txt){const all=parseReports(txt);return all[0]||{name:'',designation:'',date:'',claimed:0,phone:0,meeting:0,zoom:0,personal:0,whatsapp:0,dateRaw:'',hits:0,raw:txt}}
 function fixDate(r){if(/^\d{2}\/\d{2}\/\d{4}$/.test(r.date||''))return r.date;const d=normDate(r.date,r.submittedAt);if(d)r.date=d;return r.date}
-function parseReport(txt){
-  const r={name:'',designation:'',date:'',claimed:0,phone:0,meeting:0,zoom:0,personal:0,whatsapp:0,raw:txt},seen={};
-  String(txt||'').split(/\r?\n/).forEach(line=>{
-    const l=line.replace(/[*_~]/g,' ').replace(/\s+/g,' ').trim();if(!l)return;const low=l.toLowerCase();
-    for(const[k,re]of LABELS){const m=low.match(re);if(!m||seen[k])continue;
-      const val=l.slice(m[0].length).replace(/^\s*[-:–—=.>]+\s*/,'').trim();
-      seen[k]=1;if(k==='name'||k==='designation')r[k]=val;else if(k==='date')r.date=val;else r[k]=parseDur(val);break}});
-  r.dateRaw=r.date;r.date=normDate(r.date);return r;
-}
 
 /* =========================================================
    Storage: live (Apps Script) or demo (this browser)
@@ -1925,32 +1951,40 @@ $$('dialog').forEach(d=>{d.addEventListener('click',e=>{if(e.target.closest('[da
 
 /* paste */
 $('#pasteBtnM').addEventListener('click',()=>$('#pasteBtn').click());
-$('#pasteBtn').addEventListener('click',()=>{if(document.documentElement.classList.contains('hr-locked')){openPin();return}const d=$('#pasteD');$('#pasteTxt').value='';$('#pastePrev').hidden=true;PP=null;d.showModal();try{history.pushState({v:current,dlg:1},'')}catch(e){}setTimeout(()=>$('#pasteTxt').focus(),50)});
+$('#pasteBtn').addEventListener('click',()=>{if(document.documentElement.classList.contains('hr-locked')){openPin();return}const d=$('#pasteD');$('#pasteTxt').value='';$('#pastePrev').hidden=true;PP=[];Object.keys(ppDates).forEach(k=>delete ppDates[k]);$('#pasteGo').firstChild.textContent='Save and check report ';d.showModal();try{history.pushState({v:current,dlg:1},'')}catch(e){}setTimeout(()=>$('#pasteTxt').focus(),50)});
 /* What was read from the pasted message, shown before saving so a bad date or name is caught here. */
-let PP=null;const iso2d=v=>{const m=String(v||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?`${m[3]}/${m[2]}/${m[1]}`:''};const d2iso=d=>{const m=String(d||'').match(/^(\d{2})\/(\d{2})\/(\d{4})$/);return m?`${m[3]}-${m[2]}-${m[1]}`:''};
-function pastePreview(){const t=$('#pasteTxt').value.trim(),box=$('#pastePrev');if(!t){box.hidden=true;PP=null;return}
-  const keep=$('#ppDate')&&$('#ppDate').dataset.touched?$('#ppDate').value:null;
-  const p=parseReport(t);PP=p;const who=matchName(p.name),sum=FIELDS.reduce((a,[k])=>a+(p[k]||0),0);
+let PP=[];const ppDates={};const iso2d=v=>{const m=String(v||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?`${m[3]}/${m[2]}/${m[1]}`:''};const d2iso=d=>{const m=String(d||'').match(/^(\d{2})\/(\d{2})\/(\d{4})$/);return m?`${m[3]}-${m[2]}-${m[1]}`:''};
+function pastePreview(){const t=$('#pasteTxt').value.trim(),box=$('#pastePrev'),go=$('#pasteGo');
+  $$('#pastePrev [data-ppd]').forEach(i=>{if(i.dataset.touched)ppDates[i.dataset.ppd]=i.value});
+  if(!t){box.hidden=true;PP=[];go.firstChild.textContent='Save and check report ';return}
+  PP=parseReports(t);box.hidden=false;
+  if(!PP.length){box.innerHTML=`<h4>Read from the message</h4><div class="pp-note bad">This doesn't look like a Performer Details report: no name, date or hours were found. Paste the report message itself.</div>`;go.firstChild.textContent='Save and check report ';return}
   const cell=(lab,val,sub,cls='')=>`<div class="${cls}"><span>${lab}</span><b>${val}</b>${sub?`<small>${sub}</small>`:''}</div>`;
-  box.hidden=false;
-  box.innerHTML=`<h4>Read from the message</h4><div class="pp-grid">
-    ${cell('Name',esc(who?who.name:(p.name||'Not found')),p.name?(who?'On the team list':'Not on the team list'):'Add a "Name -" line',p.name?(who?'ok':'bad'):'bad')}
+  box.innerHTML=`<h4>${PP.length>1?`${PP.length} reports found in this paste`:'Read from the message'}</h4>`+PP.map((p,i)=>{const who=matchName(p.name),sum=FIELDS.reduce((a,[k])=>a+(p[k]||0),0);
+    return `<div class="pp-one">${PP.length>1?`<div class="pp-n">Report ${i+1}</div>`:''}<div class="pp-grid">
+    ${cell('Name',esc(who?who.name:(p.name||'Not found')),p.name?(who?'On the team list':'Not on the team list'):'Add a "Name:" line',p.name?(who?'ok':'bad'):'bad')}
     ${cell('Designation',esc(p.designation||'—'),'')}
-    <div class="pp-wide ${p.date?'ok':'bad'}"><span>Date</span><input class="in" type="date" id="ppDate" value="${keep??d2iso(p.date)}" aria-label="Report date"><small>${p.date?`Read from "${esc(p.dateRaw)}"`:p.dateRaw?`Couldn't read "${esc(p.dateRaw)}": pick the date`:'No date in the message: pick it'}</small></div>
+    <div class="pp-wide ${p.date?'ok':'bad'}"><span>Date</span><input class="in" type="date" data-ppd="${i}" value="${ppDates[i]??d2iso(p.date)}" aria-label="Report ${i+1} date"${ppDates[i]!=null?' data-touched="1"':''}><small>${p.date?`Read from "${esc(p.dateRaw)}"`:p.dateRaw?`Couldn't read "${esc(p.dateRaw)}": pick the date`:'No date in the message: pick it'}</small></div>
     ${cell('Working hours',fmtL(p.claimed),'')}${cell('Phone',fmtL(p.phone),'')}${cell('Meeting',fmtL(p.meeting),'')}${cell('Zoom',fmtL(p.zoom),'')}
     ${cell('Personal',fmtL(p.personal),'')}${cell('WhatsApp',fmtL(p.whatsapp),'')}</div>
-    <div class="pp-note ${p.claimed&&sum!==p.claimed?'bad':''}">${p.claimed&&sum!==p.claimed?`The lines add up to ${fmtL(sum)}, not ${fmtL(p.claimed)}. It's saved as sent and flagged for HR.`:`Lines add up to ${fmtL(sum)}.`}</div>`;
-  const di=$('#ppDate');di.addEventListener('change',()=>{di.dataset.touched='1'});if(keep!=null)di.dataset.touched='1'}
+    <div class="pp-note ${p.claimed&&sum!==p.claimed?'bad':''}">${!p.claimed&&sum?`No total working hours in the message: the lines add up to ${fmtL(sum)}.`:p.claimed&&sum!==p.claimed?`The lines add up to ${fmtL(sum)}, not ${fmtL(p.claimed)}. It's saved as sent and flagged for HR.`:`Lines add up to ${fmtL(sum)}.`}</div></div>`}).join('');
+  $$('#pastePrev [data-ppd]').forEach(i=>i.addEventListener('change',()=>{i.dataset.touched='1';ppDates[i.dataset.ppd]=i.value}));
+  go.firstChild.textContent=PP.length>1?`Save and check ${PP.length} reports `:'Save and check report '}
 let ppT=null;$('#pasteTxt').addEventListener('input',()=>{clearTimeout(ppT);ppT=setTimeout(pastePreview,180)});
 $('#pasteGo').addEventListener('click',async()=>{const t=$('#pasteTxt').value.trim();if(!t){toast('Paste the report first');return}
-  const kept=$('#ppDate')?$('#ppDate').value:'';pastePreview();if(kept)$('#ppDate').value=kept;const p=PP;if(!p.name){toast("Couldn't find a Name line");return}
-  const date=iso2d($('#ppDate').value);if(!date){toast('Pick the report date first');$('#ppDate').focus();return}
-  const who=matchName(p.name);
-  const rep={...p,date,name:who?who.name:p.name,id:'wa'+Date.now(),source:'WhatsApp message',submittedAt:new Date().toISOString()};delete rep.dateRaw;
-  try{await submitReport(rep,[]);if(LIVE)await refreshReports(false);}catch(e){toast('Could not save to the sheet');return}
+  pastePreview();if(!PP.length){toast("That isn't a Performer Details report");return}
+  const reps=[];
+  for(let i=0;i<PP.length;i++){const p=PP[i];if(!p.name){toast(PP.length>1?`Report ${i+1} has no Name line`:"Couldn't find a Name line");return}
+    const inp=$(`#pastePrev [data-ppd="${i}"]`),date=iso2d(inp&&inp.value);if(!date){toast(PP.length>1?`Pick the date for report ${i+1}`:'Pick the report date first');inp&&inp.focus();return}
+    const who=matchName(p.name),sum=FIELDS.reduce((a,[k])=>a+(p[k]||0),0);
+    const rep={name:who?who.name:p.name,designation:p.designation,date,claimed:p.claimed||sum,phone:p.phone,meeting:p.meeting,zoom:p.zoom,personal:p.personal,whatsapp:p.whatsapp,raw:p.raw,
+      id:'wa'+(Date.now()+i),source:'WhatsApp message',submittedAt:new Date().toISOString()};reps.push(rep)}
+  const go=$('#pasteGo');go.disabled=true;
+  try{for(const rep of reps)await submitReport(rep,[]);if(LIVE)await refreshReports(false)}catch(e){go.disabled=false;toast('Could not save to the sheet');return}
+  go.disabled=false;Object.keys(ppDates).forEach(k=>delete ppDates[k]);
   if(LIVE)setTimeout(()=>czPoll(true),400);
-  closeDlg($('#pasteD'));qFilter='pending';$$('#qTabs button').forEach(x=>x.setAttribute('aria-selected',x.dataset.f==='pending'));show('verify',true);renderQueue();toast(`${rep.name}'s report saved. Callyzer check started`)});
-
+  closeDlg($('#pasteD'));qFilter='pending';$$('#qTabs button').forEach(x=>x.setAttribute('aria-selected',x.dataset.f==='pending'));show('verify',true);renderQueue();
+  toast(reps.length>1?`${reps.length} reports saved. Callyzer check started`:`${reps[0].name}'s report saved. Callyzer check started`)});
 /* =========================================================
    Report form (sales)
    ========================================================= */
