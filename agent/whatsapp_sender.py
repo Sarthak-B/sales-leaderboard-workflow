@@ -41,10 +41,17 @@ INVALID = "text=/phone number shared via url is invalid|isn.t on WhatsApp|not on
 
 def api(method: str, body: dict | None = None, params: dict | None = None) -> dict:
     url = os.environ["HR_ENDPOINT"]
-    if method == "GET":
-        r = requests.get(url, params=params, timeout=60)
-    else:
-        r = requests.post(url, data=json.dumps(body), headers={"Content-Type": "text/plain"}, timeout=60)
+    for attempt in range(3):   # Google is sometimes slow to answer: try again instead of failing the run
+        try:
+            if method == "GET":
+                r = requests.get(url, params=params, timeout=120)
+            else:
+                r = requests.post(url, data=json.dumps(body), headers={"Content-Type": "text/plain"}, timeout=120)
+            break
+        except requests.RequestException as e:
+            if attempt == 2:
+                return {"ok": False, "error": type(e).__name__}
+            time.sleep(10 * (attempt + 1))
     try:
         return r.json()
     except ValueError:
@@ -84,15 +91,21 @@ def mark(msg_id: str, status: str, error: str = "") -> None:
     api("POST", {"action": "outboxMark", "token": os.environ["AGENT_TOKEN"], "id": msg_id, "status": status, "error": error})
 
 
-def wait_ready(page, link_minutes: float) -> bool:
-    """True once the chat list shows. While WhatsApp shows a QR code, keep posting it to the HR desk."""
+def wait_ready(page, link_minutes: float, post_qr: bool = True) -> bool:
+    """True once the chat list shows. While WhatsApp shows a QR code, keep posting it to the HR desk
+    (unless this is only the daily login check, when nobody is there to scan it)."""
     deadline = time.time() + 60 + link_minutes * 60
     last_qr = ""
+    qr_since = None
     while time.time() < deadline:
         if page.locator(CHATS).count():
             return True
         qr = page.locator(QR).first
-        if qr.count():
+        if qr.count() and not post_qr:
+            qr_since = qr_since or time.time()
+            if time.time() - qr_since > 20:
+                return False
+        elif qr.count():
             try:
                 png = qr.locator("xpath=..").screenshot(timeout=5000)
                 data = "data:image/png;base64," + base64.b64encode(png).decode()
@@ -142,11 +155,12 @@ def main() -> int:
             return 1
     queue = api("GET", params={"action": "outbox", "token": os.environ["AGENT_TOKEN"], "slot": slot()})
     if not queue.get("ok"):
-        print("HR desk refused the robot token")
+        print("HR desk refused the robot token" if queue.get("error") == "token" else f"Could not reach the HR desk ({queue.get('error')})")
         return 1
     items = queue.get("items", [])
     link_only = os.environ.get("LINK_ONLY") == "true"
-    if not items and not link_only:
+    check_only = os.environ.get("CHECK_ONLY") == "true" and not link_only and not items
+    if not items and not link_only and not check_only:
         print(f"Number {slot()}: nothing to send")
         return 0
 
@@ -160,12 +174,22 @@ def main() -> int:
         page = ctx.pages[0] if ctx.pages else ctx.new_page()
         page.goto("https://web.whatsapp.com/", wait_until="domcontentloaded")
         state("starting")
-        if not wait_ready(page, float(os.environ.get("LINK_MINUTES", "4"))):
+        if not wait_ready(page, 0 if check_only else float(os.environ.get("LINK_MINUTES", "4")), post_qr=not check_only):
+            if check_only:
+                state("down", note="WhatsApp logged this number out. Press Link this number and scan again")
+                print(f"Number {slot()}: logged out")
+                ctx.close()
+                return 0
             state("down", note="Not linked: nobody scanned the code in time")
             print(f"Not linked; {len(items)} message(s) stay queued")
             ctx.close()
             return 0
         page.wait_for_timeout(20000 if link_only else 5000)  # let the new login and chats finish syncing
+        if check_only:
+            state("ready", number=own_number(page), note="Daily login check")
+            print(f"Number {slot()}: still linked")
+            ctx.close()
+            return 0
         state("ready", number=own_number(page))
         sent = failed = 0
         for item in items[: int(os.environ.get("MAX_MESSAGES", "25"))]:

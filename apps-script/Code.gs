@@ -665,13 +665,17 @@ function setWaState(b) {
   if (b.number) props.setProperty('WA_NUM_' + s, String(b.number).replace(/[^\d]/g, ''));
   const o = { state: b.state || 'unknown', at: new Date().toISOString(), qr: b.qr || '', note: String(b.note || '').slice(0, 200) };
   CacheService.getScriptCache().put('waState' + s, JSON.stringify(o), 21600);
+  // Linked / logged out is kept for good (the cache forgets after 6 hours); QR codes and "starting" are short-lived.
+  if (o.state === 'ready' || o.state === 'down') props.setProperty('WA_STATE_' + s, JSON.stringify({ state: o.state, at: o.at, note: o.note }));
 }
 function waState() {
   const cache = CacheService.getScriptCache(), props = PropertiesService.getScriptProperties(), q = outboxQueued();
   const slots = [];
   for (let s = 1; s <= WA_SLOTS; s++) {
-    const hit = cache.get('waState' + s);
-    const o = hit ? JSON.parse(hit) : { state: 'unknown' };
+    const hit = cache.get('waState' + s), kept = props.getProperty('WA_STATE_' + s);
+    let o = hit ? JSON.parse(hit) : (kept ? JSON.parse(kept) : { state: 'unknown' });
+    // a QR / "starting" that never finished (robot stopped) falls back to the last known state
+    if (hit && /^(qr|starting)$/.test(o.state) && Date.now() - new Date(o.at).getTime() > 15 * 60e3) o = kept ? JSON.parse(kept) : { state: 'unknown' };
     if (o.qr && Date.now() - new Date(o.at).getTime() > 5 * 60e3) o.qr = '';   // QR codes expire
     o.slot = s; o.number = props.getProperty('WA_NUM_' + s) || ''; o.label = props.getProperty('WA_LABEL_' + s) || ('HR number ' + s);
     o.queued = q.filter(m => m.from === s).length;

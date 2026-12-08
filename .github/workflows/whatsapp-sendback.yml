@@ -6,6 +6,7 @@ name: WhatsApp send-back
 on:
   schedule:
     - cron: "*/10 3-16 * * 1-6"   # every 10 min, 8:30 am–10:30 pm IST, Mon–Sat
+    - cron: "41 2 * * *"          # daily ~8:10 am IST: confirm each linked number is still logged in
   workflow_dispatch:
     inputs:
       slot:
@@ -32,6 +33,7 @@ jobs:
     env:
       WA_SLOT: ${{ matrix.slot }}
       PICKED: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.slot == 'all' || github.event.inputs.slot == format('{0}', matrix.slot) }}
+      DAILY_CHECK: ${{ github.event.schedule == '41 2 * * *' }}
     steps:
       - name: Skip numbers that were not asked for
         if: env.PICKED != 'true'
@@ -54,23 +56,31 @@ jobs:
           HR_ENDPOINT: ${{ vars.HR_ENDPOINT || secrets.HR_ENDPOINT || 'https://script.google.com/macros/s/AKfycbxZ8IskFcrCgarTiuGIg5NWQcaigBNYJKrennLs4k6XthSI9Rgv8UadhIbUAWn2nuZu/exec' }}
         run: |
           python - <<'PY'
-          import os, requests
-          j = requests.get(os.environ["HR_ENDPOINT"], params={"action": "outbox", "token": os.environ["AGENT_TOKEN"], "slot": os.environ["WA_SLOT"]}, timeout=60).json()
+          import os, time, requests
+          j = {}
+          for attempt in range(3):   # Google is sometimes slow: retry instead of failing the run
+              try:
+                  j = requests.get(os.environ["HR_ENDPOINT"], params={"action": "outbox", "token": os.environ["AGENT_TOKEN"], "slot": os.environ["WA_SLOT"]}, timeout=120).json()
+                  break
+              except Exception as e:
+                  print(f"HR desk slow to answer ({type(e).__name__}), trying again")
+                  time.sleep(15)
           n = len(j.get("items", [])) if j.get("ok") else 0
-          print(f"Number {os.environ['WA_SLOT']}: {n} message(s) queued" if j.get("ok") else "HR desk refused the robot token")
+          print(f"Number {os.environ['WA_SLOT']}: {n} message(s) queued" if j.get("ok") else "Could not read the queue this time; the next run tries again")
           open(os.environ["GITHUB_OUTPUT"], "a").write(f"n={n}\n")
           PY
 
       # Each number's WhatsApp login is stored only as an encrypted file (ROBOT_KEY never leaves Secrets).
       - name: Restore this number's WhatsApp login
-        if: env.PICKED == 'true' && (steps.check.outputs.n != '0' || github.event_name == 'workflow_dispatch')
+        id: login
+        if: env.PICKED == 'true' && (steps.check.outputs.n != '0' || github.event_name == 'workflow_dispatch' || env.DAILY_CHECK == 'true')
         uses: actions/cache/restore@v4
         with:
           path: wa-profile.enc
           key: wa-s${{ matrix.slot }}-${{ github.run_id }}
           restore-keys: wa-s${{ matrix.slot }}-
       - name: Unlock the WhatsApp login
-        if: env.PICKED == 'true' && (steps.check.outputs.n != '0' || github.event_name == 'workflow_dispatch')
+        if: env.PICKED == 'true' && (steps.check.outputs.n != '0' || github.event_name == 'workflow_dispatch' || (env.DAILY_CHECK == 'true' && steps.login.outputs.cache-matched-key != ''))
         env:
           ROBOT_KEY: ${{ secrets.ROBOT_KEY }}
         run: |
@@ -81,15 +91,16 @@ jobs:
           fi
 
       - name: Install the browser
-        if: env.PICKED == 'true' && (steps.check.outputs.n != '0' || github.event_name == 'workflow_dispatch')
+        if: env.PICKED == 'true' && (steps.check.outputs.n != '0' || github.event_name == 'workflow_dispatch' || (env.DAILY_CHECK == 'true' && steps.login.outputs.cache-matched-key != ''))
         run: pip install playwright==1.49.1 && python -m playwright install --with-deps chromium
       - name: Send queued messages
-        if: env.PICKED == 'true' && (steps.check.outputs.n != '0' || github.event_name == 'workflow_dispatch')
+        if: env.PICKED == 'true' && (steps.check.outputs.n != '0' || github.event_name == 'workflow_dispatch' || (env.DAILY_CHECK == 'true' && steps.login.outputs.cache-matched-key != ''))
         env:
           AGENT_TOKEN: ${{ secrets.AGENT_TOKEN }}
           HR_ENDPOINT: ${{ vars.HR_ENDPOINT || secrets.HR_ENDPOINT || 'https://script.google.com/macros/s/AKfycbxZ8IskFcrCgarTiuGIg5NWQcaigBNYJKrennLs4k6XthSI9Rgv8UadhIbUAWn2nuZu/exec' }}
           LINK_MINUTES: ${{ github.event.inputs.link_minutes || '0' }}
           LINK_ONLY: ${{ github.event_name == 'workflow_dispatch' && 'true' || 'false' }}
+          CHECK_ONLY: ${{ env.DAILY_CHECK }}
         run: python agent/whatsapp_sender.py
 
       - name: Lock the WhatsApp login again

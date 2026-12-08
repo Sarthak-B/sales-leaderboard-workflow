@@ -1665,7 +1665,10 @@ function waRender(){const el=$('#waBot');if(!WA||!WA.slots){return}el.hidden=fal
   el.className='wa-bot wa-panel hr-only';
   el.innerHTML=`<div class="wa-h"><span class="dot" style="background:${linked?'var(--acid)':'var(--coral)'}"></span><span><b>WhatsApp send-back numbers</b> · ${linked} of ${WA.slots.length} linked${q?` · ${q} message${q>1?'s':''} waiting`:''}</span></div>
   <div class="wa-rows">${WA.slots.map(x=>{const ago=x.at?Math.round((Date.now()-new Date(x.at))/60e3):null,cls=x.state==='ready'?'ready':x.state==='qr'&&x.qr?'qr':x.state==='starting'?'starting':'down';
-    const st=cls==='ready'?`Linked${x.number?' to <b>'+esc(waNum(x.number))+'</b>':''}${ago!=null?` · checked ${ago<1?'just now':ago+' min ago'}`:''}`
+    const seen=ago==null?'':ago<1?'just now':ago<60?ago+' min ago':when2(x.at);
+    const st=cls==='ready'?`Linked${x.number?' to <b>'+esc(waNum(x.number))+'</b>':''}${seen?` · last confirmed ${seen}`:''}`
+      :cls==='down'&&x.number&&/logged/i.test(x.note||'')?`<b>Logged out</b> (${esc(waNum(x.number))}). Press Link this number and scan again`
+      :cls==='down'&&x.number&&!x.note?`Was linked to ${esc(waNum(x.number))}, not confirmed yet`
       :cls==='qr'?`On the phone for this number: WhatsApp → Settings → Linked devices → Link a device, then scan this code. It refreshes every few seconds.`
       :cls==='starting'?esc(x.note||'Starting the robot…'):`Not linked yet${x.note?' · '+esc(x.note):''}`;
     return `<div class="wa-row ${cls}" data-slot="${x.slot}"><span class="dot"></span><span class="lbl" data-walbl="${x.slot}" title="Rename">${esc(waName(x))}</span><span class="st">${st}${x.queued?` · ${x.queued} waiting`:''}</span>
