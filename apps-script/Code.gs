@@ -110,7 +110,7 @@ function doPost(e) {
     } catch (err) { return out({ ok: false, error: String(err) }); }
   }
   // Robots (GitHub Actions) authenticate with the AGENT_TOKEN script property instead of the HR PIN.
-  if (/^(callyzer|outboxMark|waState|czJob)$/.test(b.action || '')) {
+  if (/^(callyzer|outboxMark|waState|czJob|waGroups)$/.test(b.action || '')) {
     if (!agentOk(b.token)) return out({ ok: false, error: 'token' });
     const lk = LockService.getScriptLock(); lk.waitLock(20000);
     try {
@@ -118,6 +118,7 @@ function doPost(e) {
       if (b.action === 'outboxMark') return out(outboxMark(b.id, b.status, b.error));
       if (b.action === 'waState') { setWaState(b); return out({ ok: true }); }
       if (b.action === 'czJob') { setCzJob(b); return out({ ok: true }); }
+      if (b.action === 'waGroups') return out(setWaGroups(b));
     } catch (err) { return out({ ok: false, error: String(err) }); } finally { lk.releaseLock(); }
   }
   const lock = LockService.getScriptLock();
@@ -131,6 +132,7 @@ function doPost(e) {
     if (b.action === 'removeShot') return out(removeShot(b.id, b.shotId));
     if (b.action === 'waLink') return out(waLink(b.slot));
     if (b.action === 'waLabel') return out(waLabel(b.slot, b.label));
+    if (b.action === 'waGroupsRefresh') return out(waRun(b.slot, 'groups', 3, 'Reading the group list…'));
     if (b.action === 'delete') return out(deleteReport(b.id));
     if (b.action === 'lbDone') return out(leaderboardDone(b.id, b.undo));
     if (b.action === 'reset') return out(b.confirm === 'RESET' ? resetReports() : { ok: false, error: 'confirm' });
@@ -622,7 +624,7 @@ function setContact(name, number) {
 }
 
 /* ---- WhatsApp Outbox: send-back messages waiting for the robot ---- */
-const OB_COLS = ['ID', 'Created', 'Report ID', 'Name', 'To', 'Message', 'Status', 'Sent at', 'Error', 'From'];
+const OB_COLS = ['ID', 'Created', 'Report ID', 'Name', 'To', 'Message', 'Status', 'Sent at', 'Error', 'From', 'Group', 'Tag'];
 function outboxSheet() {
   const sh = tabOf('WhatsApp Outbox', OB_COLS, '#128C7E');
   if (sh.getLastColumn() < OB_COLS.length) sh.getRange(1, 1, 1, OB_COLS.length).setValues([OB_COLS]).setFontWeight('bold').setBackground('#0B1410').setFontColor('#FFFFFF');
@@ -630,17 +632,26 @@ function outboxSheet() {
 }
 const digits = s => String(s || '').replace(/\D/g, '').replace(/^0+/, '');
 function normPhone(s) { let d = digits(s); if (d.length === 10) d = '91' + d; return d; }
+/** Send back: the message goes to a WhatsApp group HR picks (the person is @-tagged there), or, for
+ *  older callers, to the person's own number. The robot is started straight away. */
 function sendBack(b) {
-  const to = normPhone(b.to), msg = String(b.message || '').trim();
+  const msg = String(b.message || '').trim(), group = String(b.group || '').trim().slice(0, 120);
   if (!b.id) return { ok: false, error: 'report missing' };
-  if (to.length < 11 || to.length > 15) return { ok: false, error: 'phone' };
   if (!msg) return { ok: false, error: 'message' };
-  const from = slotOf(b.from);
+  const to = group ? '' : normPhone(b.to);
+  if (!group && (to.length < 11 || to.length > 15)) return { ok: false, error: 'group' };
+  const from = slotOf(b.from), props = PropertiesService.getScriptProperties();
   update(b.id, { status: 'returned', at: new Date().toISOString() });
-  setContact(b.name, '+' + to);
+  if (group) {   // remember which group this person is usually told in
+    const m = JSON.parse(props.getProperty('WA_PERSON_GROUP') || '{}');
+    m[String(b.name || '').trim().toLowerCase()] = { slot: from, group: group };
+    try { props.setProperty('WA_PERSON_GROUP', JSON.stringify(m)); } catch (e) { /* too big: skip */ }
+  } else setContact(b.name, '+' + to);
   const id = 'm' + Date.now();
-  outboxSheet().appendRow([id, new Date().toISOString(), b.id, b.name || '', to, msg, 'queued', '', '', String(from)]);
-  return { ok: true, msgId: id, from: from };
+  outboxSheet().appendRow([id, new Date().toISOString(), b.id, b.name || '', to, msg, 'queued', '', '', String(from), group, b.tag ? String(b.name || '') : '']);
+  let run = null;
+  try { run = waRun(from, 'send', 5, 'Starting the robot to send ' + (group ? 'to ' + group : 'the message')); } catch (e) { run = { ok: false, error: String(e) }; }
+  return { ok: true, msgId: id, from: from, started: !!(run && run.ok), startError: run && !run.ok ? run.error : '' };
 }
 function outboxRows() {
   const sh = SpreadsheetApp.getActive().getSheetByName('WhatsApp Outbox');
@@ -651,7 +662,7 @@ function outboxRows() {
 function outboxQueued(slot) {
   const want = slot ? String(slotOf(slot)) : '';
   return outboxRows().rows.filter(r => r[0] && r[6] === 'queued' && (!want || r[9] === want))
-    .map(r => ({ id: r[0], reportId: r[2], name: r[3], to: r[4], message: r[5], from: +r[9] }));
+    .map(r => ({ id: r[0], reportId: r[2], name: r[3], to: r[4], message: r[5], from: +r[9], group: r[10] || '', tag: r[11] || '' }));
 }
 function outboxMark(id, status, error) {
   const o = outboxRows();
@@ -662,7 +673,7 @@ function outboxMark(id, status, error) {
   return { ok: false, error: 'not found' };
 }
 function outboxByReport() {
-  const m = {}; outboxRows().rows.forEach(r => { if (r[2]) m[r[2]] = { status: r[6], at: r[7] || r[1], error: r[8], message: r[5], from: +r[9] }; }); return m;
+  const m = {}; outboxRows().rows.forEach(r => { if (r[2]) m[r[2]] = { status: r[6], at: r[7] || r[1], error: r[8], message: r[5], from: +r[9], group: r[10] || '' }; }); return m;
 }
 
 /* ---- WhatsApp senders: up to 3 numbers, each its own WhatsApp Web session (own QR, own login) ---- */
@@ -687,29 +698,44 @@ function waState() {
     if (o.qr && Date.now() - new Date(o.at).getTime() > 5 * 60e3) o.qr = '';   // QR codes expire
     o.slot = s; o.number = props.getProperty('WA_NUM_' + s) || ''; o.label = props.getProperty('WA_LABEL_' + s) || ('HR number ' + s);
     o.queued = q.filter(m => m.from === s).length;
+    const g = JSON.parse(props.getProperty('WA_GROUPS_' + s) || 'null');
+    o.groups = g ? g.groups : []; o.groupsAt = g ? g.at : ''; o.onlyGroups = g ? g.onlyGroups !== false : true;
     slots.push(o);
   }
-  return { slots: slots, queued: q.length };
+  return { slots: slots, queued: q.length, personGroup: JSON.parse(props.getProperty('WA_PERSON_GROUP') || '{}') };
 }
 function waLabel(slot, label) {
   const s = slotOf(slot), t = String(label || '').trim().slice(0, 40);
   if (t) PropertiesService.getScriptProperties().setProperty('WA_LABEL_' + s, t); else PropertiesService.getScriptProperties().deleteProperty('WA_LABEL_' + s);
   return { ok: true, wa: waState() };
 }
-/** Starts the WhatsApp robot for one number (GitHub Actions) and keeps it waiting for the QR scan. */
-function waLink(slot) {
+/** The robot lists the groups of the number it runs for. Kept per number (a Script property holds ~9 KB). */
+function setWaGroups(b) {
+  const s = slotOf(b.slot);
+  let groups = (b.groups || []).map(x => String(x).slice(0, 100)).filter((x, i, a) => x && a.indexOf(x) === i)
+    .sort((x, y) => x.localeCompare(y, 'en', { sensitivity: 'base' }));
+  let v = JSON.stringify({ at: new Date().toISOString(), groups: groups, onlyGroups: b.onlyGroups !== false });
+  while (v.length > 8800 && groups.length) { groups = groups.slice(0, Math.floor(groups.length * 0.9)); v = JSON.stringify({ at: new Date().toISOString(), groups: groups, onlyGroups: b.onlyGroups !== false }); }
+  PropertiesService.getScriptProperties().setProperty('WA_GROUPS_' + s, v);
+  return { ok: true, n: groups.length };
+}
+/** Starts the WhatsApp robot for one number on GitHub Actions: mode link (QR), send (queued messages) or groups. */
+function waRun(slot, mode, minutes, note) {
   const s = slotOf(slot), props = PropertiesService.getScriptProperties(), gh = props.getProperty('GH_TOKEN');
   if (!gh) return { ok: false, error: 'GH_TOKEN missing' };
   const repo = props.getProperty('GH_REPO') || 'Sarthak-B/sales-leaderboard-workflow';
   const r = UrlFetchApp.fetch('https://api.github.com/repos/' + repo + '/actions/workflows/whatsapp-sendback.yml/dispatches', {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { Authorization: 'Bearer ' + gh, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
-    payload: JSON.stringify({ ref: 'main', inputs: { slot: String(s), link_minutes: '8' } })
+    payload: JSON.stringify({ ref: 'main', inputs: { slot: String(s), mode: mode, link_minutes: String(minutes) } })
   });
   if (r.getResponseCode() !== 204) return { ok: false, error: 'GitHub said ' + r.getResponseCode() };
-  setWaState({ slot: s, state: 'starting', note: 'Starting the WhatsApp robot. The code appears here in about a minute.' });
+  // keep the last known linked / logged-out state underneath; only show that the robot is starting
+  const cache = CacheService.getScriptCache(), cur = JSON.parse(cache.get('waState' + s) || 'null');
+  if (mode === 'link' || !cur || !/qr/.test(cur.state)) cache.put('waState' + s, JSON.stringify({ state: 'starting', at: new Date().toISOString(), qr: '', note: note || '' }), 21600);
   return { ok: true, wa: waState() };
 }
+function waLink(slot) { return waRun(slot, 'link', 8, 'Starting the WhatsApp robot. The code appears here in about a minute.'); }
 
 
 /* ---- Callyzer robot runs (GitHub Actions, started from the HR desk) ---- */

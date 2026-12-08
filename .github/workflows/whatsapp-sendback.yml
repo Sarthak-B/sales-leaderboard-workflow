@@ -1,8 +1,9 @@
 name: WhatsApp send-back
 
-# Up to 3 HR numbers can send "send back" messages. Each number is its own job with its own
-# WhatsApp Web login (encrypted with ROBOT_KEY, kept in the Actions cache), and sends only the
-# messages HR assigned to it in the dashboard.
+# Up to 3 HR numbers can send "send back" messages to WhatsApp groups. Each number is its own job
+# with its own WhatsApp Web login (encrypted with ROBOT_KEY, kept in the Actions cache), and sends
+# only the messages HR assigned to it. The HR desk starts this the moment HR presses Send; the
+# schedule below is only a backup.
 on:
   schedule:
     - cron: "*/10 3-16 * * 1-6"   # every 10 min, 8:30 am–10:30 pm IST, Mon–Sat
@@ -12,6 +13,9 @@ on:
       slot:
         description: "Which HR number to link or run: 1, 2, 3 or all"
         default: "all"
+      mode:
+        description: "send (queued messages), link (show a QR code), groups (re-read the group list)"
+        default: "link"
       link_minutes:
         description: "Minutes to wait for HR to scan the QR code in the HR desk"
         default: "8"
@@ -34,6 +38,8 @@ jobs:
       WA_SLOT: ${{ matrix.slot }}
       PICKED: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.slot == 'all' || github.event.inputs.slot == format('{0}', matrix.slot) }}
       DAILY_CHECK: ${{ github.event.schedule == '41 2 * * *' }}
+      # a dispatch that only sends needs nothing when the queue is empty; link / groups always open WhatsApp
+      OPEN_ANYWAY: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.mode != 'send' }}
     steps:
       - name: Skip numbers that were not asked for
         if: env.PICKED != 'true'
@@ -73,14 +79,14 @@ jobs:
       # Each number's WhatsApp login is stored only as an encrypted file (ROBOT_KEY never leaves Secrets).
       - name: Restore this number's WhatsApp login
         id: login
-        if: env.PICKED == 'true' && (steps.check.outputs.n != '0' || github.event_name == 'workflow_dispatch' || env.DAILY_CHECK == 'true')
+        if: env.PICKED == 'true' && (steps.check.outputs.n != '0' || env.OPEN_ANYWAY == 'true' || env.DAILY_CHECK == 'true')
         uses: actions/cache/restore@v4
         with:
           path: wa-profile.enc
           key: wa-s${{ matrix.slot }}-${{ github.run_id }}
           restore-keys: wa-s${{ matrix.slot }}-
       - name: Unlock the WhatsApp login
-        if: env.PICKED == 'true' && (steps.check.outputs.n != '0' || github.event_name == 'workflow_dispatch' || (env.DAILY_CHECK == 'true' && steps.login.outputs.cache-matched-key != ''))
+        if: env.PICKED == 'true' && (steps.check.outputs.n != '0' || env.OPEN_ANYWAY == 'true' || (env.DAILY_CHECK == 'true' && steps.login.outputs.cache-matched-key != ''))
         env:
           ROBOT_KEY: ${{ secrets.ROBOT_KEY }}
         run: |
@@ -91,24 +97,26 @@ jobs:
           fi
 
       - name: Install the browser
-        if: env.PICKED == 'true' && (steps.check.outputs.n != '0' || github.event_name == 'workflow_dispatch' || (env.DAILY_CHECK == 'true' && steps.login.outputs.cache-matched-key != ''))
+        if: env.PICKED == 'true' && (steps.check.outputs.n != '0' || env.OPEN_ANYWAY == 'true' || (env.DAILY_CHECK == 'true' && steps.login.outputs.cache-matched-key != ''))
         run: pip install playwright==1.49.1 && python -m playwright install --with-deps chromium
       - name: Send queued messages
-        if: env.PICKED == 'true' && (steps.check.outputs.n != '0' || github.event_name == 'workflow_dispatch' || (env.DAILY_CHECK == 'true' && steps.login.outputs.cache-matched-key != ''))
+        if: env.PICKED == 'true' && (steps.check.outputs.n != '0' || env.OPEN_ANYWAY == 'true' || (env.DAILY_CHECK == 'true' && steps.login.outputs.cache-matched-key != ''))
         env:
           AGENT_TOKEN: ${{ secrets.AGENT_TOKEN }}
           HR_ENDPOINT: ${{ vars.HR_ENDPOINT || secrets.HR_ENDPOINT || 'https://script.google.com/macros/s/AKfycbxZ8IskFcrCgarTiuGIg5NWQcaigBNYJKrennLs4k6XthSI9Rgv8UadhIbUAWn2nuZu/exec' }}
           LINK_MINUTES: ${{ github.event.inputs.link_minutes || '0' }}
-          LINK_ONLY: ${{ github.event_name == 'workflow_dispatch' && 'true' || 'false' }}
-          CHECK_ONLY: ${{ env.DAILY_CHECK }}
+          WA_MODE: ${{ github.event_name == 'workflow_dispatch' && (github.event.inputs.mode || 'link') || (env.DAILY_CHECK == 'true' && 'check' || 'send') }}
         run: python agent/whatsapp_sender.py
 
       - name: Lock the WhatsApp login again
         if: always() && env.PICKED == 'true'
         env:
           ROBOT_KEY: ${{ secrets.ROBOT_KEY }}
+          FIRST_LINK: ${{ steps.login.outputs.cache-matched-key == '' }}
         run: |
-          if [ -d wa-profile ]; then
+          # Save only a login that worked in this run (or the very first one). A run that found WhatsApp
+          # logged out must never overwrite the last good login.
+          if [ -d wa-profile ] && { [ -f wa-linked ] || [ "$FIRST_LINK" = "true" ]; }; then
             rm -rf wa-profile/Default/Cache wa-profile/Default/"Code Cache" wa-profile/Default/GPUCache wa-profile/ShaderCache
             tar -cz wa-profile | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:ROBOT_KEY -out wa-profile.enc
             rm -rf wa-profile
