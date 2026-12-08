@@ -386,7 +386,7 @@ def set_min_duration(page, seconds: int) -> None:
 
 
 def open_tab(page, name: str) -> None:
-    tab = page.locator("a, li, span, div, button").filter(has_text=re.compile(rf"^\s*{re.escape(name)}\s*$")).filter(visible=True).last
+    tab = page.locator("a:visible, li:visible, span:visible, div:visible, button:visible").filter(has_text=re.compile(rf"^\s*{re.escape(name)}\s*$")).last
     click(page, tab, f"{name} tab")
     page.wait_for_timeout(2500)
 
@@ -415,7 +415,7 @@ def read_history(page) -> list[dict]:
     """Call History with the current filters: every call, and whether its recording exists."""
     step("Read Call History (recordings)")
     open_tab(page, "Call History")
-    sel = page.locator(".data-grid-pagination select").filter(visible=True).last
+    sel = page.locator(".data-grid-pagination select:visible").last
     if sel.count():
         try:
             sel.select_option("100")
@@ -436,7 +436,7 @@ def read_history(page) -> list[dict]:
         pg = t.get("pager")
         if not pg or pg[1] >= pg[2]:
             break
-        nxt = page.locator(".data-grid-pagination button:has(i.la-angle-right)").filter(visible=True).last
+        nxt = page.locator(".data-grid-pagination button:visible:has(i.la-angle-right)").last
         if not nxt.count() or nxt.is_disabled():
             break
         nxt.click()
