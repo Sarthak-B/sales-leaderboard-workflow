@@ -51,3 +51,7 @@ This repo is public, so it contains **no team data**. Reports and the cross-chec
 ## Next
 
 Playwright step for real Zoom call durations (needs the Zoom login).
+
+## Admin settings
+
+Type `admin` anywhere on the desk (or tap the logo 5 times on a phone) to open Admin settings. It needs the HR PIN and holds the WhatsApp send-back numbers (link, rename, status), "Lock the HR desk now" and "Start fresh".

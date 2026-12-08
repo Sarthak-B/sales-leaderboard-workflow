@@ -961,6 +961,36 @@ dialog.dial-d::backdrop,dialog.paste-d::backdrop{background:var(--backdrop);back
 .lock-btn[hidden]{display:none}
 @media (max-width:899px){.lock-btn{margin-left:auto;padding:0 10px}.lock-btn span{display:none}.lock-btn:not([hidden])+.theme-sw{margin-left:6px}}
 
+
+/* Admin settings */
+dialog.adm-d{margin:auto;border:1px solid var(--line-2);border-radius:28px;background:var(--bg-2);color:var(--ink);padding:0;width:min(640px,94vw);max-height:88vh;overflow:auto;
+  opacity:0;transform:translateY(18px) scale(.96);filter:blur(4px);transition:opacity .32s,transform .45s cubic-bezier(.2,1.2,.3,1),filter .35s}
+dialog.adm-d.in{opacity:1;transform:none;filter:none}
+dialog.adm-d::backdrop{background:rgba(5,6,9,.72);backdrop-filter:blur(10px)}
+.adm-card{padding:26px 26px 24px;position:relative}
+.adm-top{display:flex;align-items:center;gap:14px;margin-bottom:18px;padding-right:36px}
+.adm-top h2{margin:2px 0 0;font-size:24px}
+.adm-ic{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:var(--gtint,rgba(48,203,75,.12));color:var(--acid);border:1px solid var(--gline,rgba(48,203,75,.3));flex:none}
+.adm-ic svg{width:26px;height:26px}
+dialog.adm-d.in .adm-ic svg{animation:admSpin 1s cubic-bezier(.2,.8,.2,1)}
+@keyframes admSpin{from{transform:rotate(-120deg)}to{transform:none}}
+.adm-x{position:absolute;top:18px;right:18px}
+.adm-gate{text-align:center;padding:18px 10px 8px;display:flex;flex-direction:column;gap:12px;align-items:center}
+.adm-gate[hidden],.adm-body[hidden]{display:none}
+.adm-gate p{margin:0;color:var(--ink-2)}
+.adm-body{display:flex;flex-direction:column;gap:14px}
+.adm-sec{padding:16px;border-radius:20px;background:var(--bg-3);border:1px solid var(--line);opacity:0;transform:translateY(10px)}
+dialog.adm-d.in .adm-sec{animation:admIn .5s cubic-bezier(.2,1,.3,1) forwards}
+dialog.adm-d.in .adm-sec:nth-child(2){animation-delay:.07s}dialog.adm-d.in .adm-sec:nth-child(3){animation-delay:.14s}
+@keyframes admIn{to{opacity:1;transform:none}}
+.adm-h{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}
+.adm-h b{font-size:15px}.adm-h span{font-size:12.5px;color:var(--ink-2);line-height:1.5}
+.adm-sec .wa-bot{margin:0;background:var(--bg-2)}
+.adm-sec .danger-zone{margin:0}
+.adm-empty{font-size:13px;color:var(--ink-3);padding:6px 2px}.adm-empty[hidden]{display:none}
+@media (max-width:600px){dialog.adm-d{width:100vw;max-width:100vw;max-height:90vh;margin:auto 0 0;border-radius:26px 26px 0 0;transform:translateY(40px)}
+  .adm-card{padding:22px 16px calc(20px + env(safe-area-inset-bottom))}.adm-top h2{font-size:21px}.adm-sec .wa-bot .qrimg{width:150px;height:150px}}
+@media (prefers-reduced-motion:reduce){dialog.adm-d,.adm-sec{transition:opacity .2s!important;animation:none!important;opacity:1;transform:none;filter:none}}
 </style>
 <noscript><style>.curtain{display:none}.view{opacity:1;visibility:visible;position:relative}</style></noscript>
 </head>
@@ -1024,9 +1054,7 @@ dialog.dial-d::backdrop,dialog.paste-d::backdrop{background:var(--backdrop);back
           </div>
           <div class="card hr-only" id="missingCard" data-reveal style="margin-bottom:16px"></div>
           <div class="cz-bar hr-only" id="czBar" hidden></div>
-          <div class="wa-bot wa-panel hr-only" id="waBot" hidden></div>
           <div class="q" id="queue"></div>
-          <div class="danger-zone hr-only" id="dangerZone"><div><b>Start fresh</b><span>Delete every report, its screenshots and this device's saved desk data. Your discipline, Zoom and leaderboard sheets are not touched.</span></div><button class="btn sm ghost del" type="button" id="resetBtn">Reset desk</button></div>
         </div>
       </section>
 
@@ -1104,6 +1132,33 @@ dialog.dial-d::backdrop,dialog.paste-d::backdrop{background:var(--backdrop);back
   <a href="#report" data-view="report"><span class="ic">＋</span>Submit report</a>
   <button type="button" class="hr-only" id="pasteBtnM"><span class="ic">⎘</span>Paste report</button>
 </nav>
+<dialog class="adm-d" id="admD" aria-label="Admin settings">
+  <div class="adm-card">
+    <div class="adm-top">
+      <div class="adm-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></div>
+      <div><div class="eyebrow">HR only</div><h2>Admin <em>settings</em></h2></div>
+      <button class="pin-x adm-x" type="button" data-adm-close aria-label="Close">✕</button>
+    </div>
+    <div class="adm-gate" id="admGate">
+      <p>Admin settings need the <b>HR PIN</b>.</p>
+      <button class="btn primary" type="button" id="admUnlock">Enter the HR PIN</button>
+    </div>
+    <div class="adm-body" id="admBody">
+      <section class="adm-sec">
+        <div class="adm-h"><b>WhatsApp send-back numbers</b><span>Link up to 3 HR numbers. Each one is its own WhatsApp Web, linked by scanning a code from that phone. Tap a name to rename it.</span></div>
+        <div class="wa-bot wa-panel" id="waBot" hidden></div>
+        <div class="adm-empty" id="waEmpty">Connecting to the WhatsApp robot…</div>
+      </section>
+      <section class="adm-sec">
+        <div class="adm-h"><b>This device</b><span>Lock the HR desk here. It also locks by itself after 30 minutes without activity.</span></div>
+        <button class="btn sm ghost" type="button" id="admLock">Lock the HR desk now</button>
+      </section>
+      <section class="adm-sec">
+        <div class="danger-zone" id="dangerZone"><div><b>Start fresh</b><span>Delete every report, its screenshots and this device's saved desk data. Your discipline, Zoom and leaderboard sheets are not touched.</span></div><button class="btn sm ghost del" type="button" id="resetBtn">Reset desk</button></div>
+      </section>
+    </div>
+  </div>
+</dialog>
 <dialog class="pin-d" id="pinD" aria-label="Enter the HR PIN">
   <form id="pinForm" class="pin-card" autocomplete="off">
     <div class="pin-lock" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path class="shackle" d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
@@ -1571,7 +1626,7 @@ pinForm.addEventListener('submit',async e=>{e.preventDefault();if(pinGo.classLis
   const v=pinVal();if(v.length<pinIns.length)return;
   pinGo.classList.add('busy');pinGo.querySelector('.pg-t').textContent='Checking…';$('#pinSub').classList.remove('err');
   PIN=v;const st=await loadLive();   // one request: checks the PIN and brings the reports
-  if(st==='ok'){pinStore.set(PIN);pinOkAnim(()=>{enableLock();showVerify();fillNames();toast('HR desk unlocked')});return}
+  if(st==='ok'){pinStore.set(PIN);pinOkAnim(()=>{enableLock();showVerify();fillNames();toast('HR desk unlocked');if(admAfter){admAfter=false;setTimeout(openAdm,380)}});return}
   PIN='';
   pinFail(st==='pin'?'Wrong PIN. Try again.':"Couldn't reach the sheet. Check the connection.")});
 async function unlockDesk(){renderGate('loading');const st=await loadLive();
@@ -1634,7 +1689,7 @@ function renderFrom(){const w=$('#sbFromWrap');if(!LIVE||!WA||!WA.slots){w.hidde
   if(!sbFrom)sbFrom=(pref&&WA.slots.some(x=>x.slot===pref)?pref:null)||(ready[0]&&ready[0].slot)||1;
   $('#sbFrom').innerHTML=WA.slots.map(x=>`<button type="button" role="radio" aria-checked="${x.slot===sbFrom}" class="${x.state==='ready'?'ready':''}" data-from="${x.slot}"><b><i></i>${esc(waName(x))}</b><span>${x.state==='ready'?(x.number?esc(waNum(x.number)):'Linked'):'Not linked yet'}</span></button>`).join('');
   const sel=WA.slots.find(x=>x.slot===sbFrom);
-  $('#sbFromNote').textContent=sel&&sel.state==='ready'?'Sent within about 10 minutes.':'This number isn\'t linked yet: the message waits and goes out once it is (Link this number on the desk).'}
+  $('#sbFromNote').textContent=sel&&sel.state==='ready'?'Sent within about 10 minutes.':'This number isn\'t linked yet: the message waits and goes out once it is (Link this number in Admin settings — type admin anywhere).'}
 $('#sbFrom').addEventListener('click',e=>{const b=e.target.closest('[data-from]');if(!b)return;sbFrom=+b.dataset.from;try{localStorage.setItem('hr3.wafrom',sbFrom)}catch(x){}renderFrom();try{tick()}catch(x){}});
 function keyOf(n){return String(n||'').trim().toLowerCase().split(/\s+/)[0]}
 /* Callyzer row for a person/day. Callyzer sometimes spells a name a letter or two differently:
@@ -1696,10 +1751,10 @@ async function czPoll(fast){clearTimeout(czT);if(!LIVE||!PIN||!liveOk)return;let
 let waT=null,WA=null;
 const waNum=n=>{n=String(n||'').replace(/\D/g,'');return n?('+'+(n.length>10?n.slice(0,n.length-10)+' ':'')+n.slice(-10,-5)+' '+n.slice(-5)):''};
 const waName=sl=>sl?(sl.label||('HR number '+sl.slot)):'';
-function waRender(){const el=$('#waBot');if(!WA||!WA.slots){return}el.hidden=false;
+function waRender(){const el=$('#waBot');if(!WA||!WA.slots){return}el.hidden=false;const em=$('#waEmpty');if(em)em.hidden=true;
   const linked=WA.slots.filter(x=>x.state==='ready').length,q=WA.queued||0;
-  el.className='wa-bot wa-panel hr-only';
-  el.innerHTML=`<div class="wa-h"><span class="dot" style="background:${linked?'var(--acid)':'var(--coral)'}"></span><span><b>WhatsApp send-back numbers</b> · ${linked} of ${WA.slots.length} linked${q?` · ${q} message${q>1?'s':''} waiting`:''}</span></div>
+  el.className='wa-bot wa-panel';
+  el.innerHTML=`<div class="wa-h"><span class="dot" style="background:${linked?'var(--acid)':'var(--coral)'}"></span><span><b>${linked} of ${WA.slots.length} linked</b>${q?` · ${q} message${q>1?'s':''} waiting`:''}</span></div>
   <div class="wa-rows">${WA.slots.map(x=>{const ago=x.at?Math.round((Date.now()-new Date(x.at))/60e3):null,cls=x.state==='ready'?'ready':x.state==='qr'&&x.qr?'qr':x.state==='starting'?'starting':'down';
     const seen=ago==null?'':ago<1?'just now':ago<60?ago+' min ago':when2(x.at);
     const st=cls==='ready'?`Linked${x.number?' to <b>'+esc(waNum(x.number))+'</b>':''}${seen?` · last confirmed ${seen}`:''}`
@@ -1728,6 +1783,31 @@ $('#waBot').addEventListener('click',async e=>{
     inp.addEventListener('blur',()=>save(true))}});
 function startWaPoll(){clearInterval(waT);pollWa();waT=setInterval(()=>{if(document.visibilityState==='visible')pollWa()},20e3)}
 
+
+
+/* =========================================================
+   Admin settings: type "admin" anywhere (or tap the logo 5 times on a phone).
+   Holds the WhatsApp send-back numbers and desk controls. Needs the HR PIN.
+   ========================================================= */
+let admAfter=false;
+const admD=$('#admD');
+function admSync(){const hr=!!PIN||!LIVE;$('#admGate').hidden=hr;$('#admBody').hidden=!hr;
+  $('#waEmpty').hidden=!!(WA&&WA.slots);$('#waEmpty').textContent=LIVE?'Connecting to the WhatsApp robot…':'WhatsApp numbers show here when the desk is connected to the live sheet.'}
+function openAdm(){if(admD.open)return;const others=$$('dialog[open]').filter(d=>d!==admD);if(others.length){others.forEach(d=>closeDlg(d));setTimeout(openAdm,340);return}admSync();
+  if(PIN)pollWa();
+  admD.showModal();requestAnimationFrame(()=>admD.classList.add('in'));try{tick()}catch(e){}try{history.pushState({v:current,dlg:1},'')}catch(e){}}
+$$('[data-adm-close]').forEach(b=>b.addEventListener('click',()=>closeDlg(admD)));
+admD.addEventListener('click',e=>{if(e.target===admD)closeDlg(admD)});
+admD.addEventListener('cancel',e=>{e.preventDefault();closeDlg(admD)});
+$('#admUnlock').addEventListener('click',()=>{admAfter=true;closeDlg(admD);setTimeout(()=>openPin('hr'),320)});
+$('#admLock').addEventListener('click',()=>lockDesk('Locked'));
+let admBuf='';
+addEventListener('keydown',e=>{
+  const t=e.target;if(e.ctrlKey||e.metaKey||e.altKey)return;
+  const pinBox=t&&t.closest&&t.closest('#pinBoxes');   // letters can't be a PIN, so the PIN boxes still listen
+  if(!pinBox&&t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))return;   // typing in any other field never opens it
+  if(e.key&&e.key.length===1){if(pinBox&&/[a-z]/i.test(e.key))e.preventDefault();admBuf=(admBuf+e.key.toLowerCase()).slice(-5);if(admBuf==='admin'){admBuf='';openAdm()}}},true);
+{let taps=[];$$('.brand,.tb-logo').forEach(b=>b.addEventListener('click',()=>{const n=Date.now();taps=taps.filter(x=>n-x<2500);taps.push(n);if(taps.length>=5){taps=[];openAdm()}}))}
 
 /* ---------- Leaderboard to-do: HR types approved hours into the leaderboard by hand ---------- */
 let LB=[],lbT=null;
