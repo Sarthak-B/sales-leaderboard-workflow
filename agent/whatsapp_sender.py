@@ -317,6 +317,14 @@ def send_one(page, item: dict) -> tuple[str, str]:
     return "sent", "sent, delivery not confirmed yet"
 
 
+def gap_seconds(queue: dict) -> float:
+    """Seconds between two messages, set in the desk's Admin settings (default 10, 3 to 120)."""
+    try:
+        return min(120.0, max(3.0, float(queue.get("gap", 10))))
+    except (TypeError, ValueError):
+        return 10.0
+
+
 def main() -> int:
     for k in ("AGENT_TOKEN", "HR_ENDPOINT"):
         if not os.environ.get(k):
@@ -327,6 +335,7 @@ def main() -> int:
         print("HR desk refused the robot token" if queue.get("error") == "token" else f"Could not reach the HR desk ({queue.get('error')})")
         return 1
     items = queue.get("items", [])
+    gap = gap_seconds(queue)
     mode = os.environ.get("WA_MODE") or ("link" if os.environ.get("LINK_ONLY") == "true" else
                                          "check" if os.environ.get("CHECK_ONLY") == "true" else "send")
     link_only = mode in ("link", "groups")
@@ -369,9 +378,11 @@ def main() -> int:
         sent = failed = 0
         done: set[str] = set()
         limit = int(os.environ.get("MAX_MESSAGES", "25"))
-        while items and sent + failed < limit:
+        # stop starting new messages well before the job's time limit; the rest stay queued for the next run
+        stop_at = time.time() + 60 * float(os.environ.get("SEND_MINUTES", "15"))
+        while items and sent + failed < limit and time.time() < stop_at:
             for item in items:
-                if item["id"] in done or sent + failed >= limit:
+                if item["id"] in done or sent + failed >= limit or time.time() >= stop_at:
                     continue
                 done.add(item["id"])
                 try:
@@ -381,10 +392,16 @@ def main() -> int:
                 mark(item["id"], status, err)
                 sent += status == "sent"
                 failed += status == "failed"
-                page.wait_for_timeout(random.randint(3000, 7000))  # human pace
+                if any(i["id"] not in done for i in items):
+                    # pause between messages (Admin settings), with a little jitter so it reads as a person
+                    page.wait_for_timeout(int(gap * 1000 * random.uniform(0.85, 1.25)))
             # anything HR sent back while this run was busy goes out now too
             more = api("GET", params={"action": "outbox", "token": os.environ["AGENT_TOKEN"], "slot": slot()})
             items = [i for i in more.get("items", []) if i["id"] not in done] if more.get("ok") else []
+            if more.get("ok"):
+                gap = gap_seconds(more)
+            if items and time.time() < stop_at:
+                page.wait_for_timeout(int(gap * 1000))
         state("ready", number=own_number(page))
         ctx.close()
     print(f"Number {slot()}: sent {sent}, failed {failed}")

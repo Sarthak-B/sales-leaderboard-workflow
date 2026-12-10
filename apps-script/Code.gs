@@ -77,7 +77,7 @@ function doGet(e) {
     if (p.action === 'ping') return out({ ok: true });
     // Team names for the report form's name picker (names only, no hours) — open to the sales team.
     if (p.action === 'roster') return out({ ok: true, roster: (sheetData().roster || []).map(x => ({ name: x.name, designation: x.designation })) });
-    if (p.action === 'outbox') return out(agentOk(p.token) ? { ok: true, items: outboxQueued(p.slot) } : { ok: false, error: 'token' });
+    if (p.action === 'outbox') return out(agentOk(p.token) ? { ok: true, items: outboxQueued(p.slot), gap: waGap() } : { ok: false, error: 'token' });
     if (p.action === 'myReports') return out(myReports(p.name));
     if (!pinOk(p.pin)) return out({ ok: false, error: 'pin' });
     if (p.action === 'waState') return out({ ok: true, wa: waState() });
@@ -132,6 +132,7 @@ function doPost(e) {
     if (b.action === 'removeShot') return out(removeShot(b.id, b.shotId));
     if (b.action === 'waLink') return out(waLink(b.slot));
     if (b.action === 'waLabel') return out(waLabel(b.slot, b.label));
+    if (b.action === 'waGap') return out(setWaGap(b.seconds));
     if (b.action === 'waGroupsRefresh') return out(waRun(b.slot, 'groups', 3, 'Reading the group list…'));
     if (b.action === 'delete') return out(deleteReport(b.id));
     if (b.action === 'lbDone') return out(leaderboardDone(b.id, b.undo));
@@ -632,26 +633,40 @@ function outboxSheet() {
 }
 const digits = s => String(s || '').replace(/\D/g, '').replace(/^0+/, '');
 function normPhone(s) { let d = digits(s); if (d.length === 10) d = '91' + d; return d; }
-/** Send back: the message goes to a WhatsApp group HR picks (the person is @-tagged there), or, for
- *  older callers, to the person's own number. The robot is started straight away. */
+/** Send back: the message goes to one or more WhatsApp groups HR picks (the person is @-tagged in each),
+ *  or, for older callers, to the person's own number. One Outbox row per group; the robot posts them
+ *  one after another with a pause between (Admin settings). The robot is started straight away. */
 function sendBack(b) {
-  const msg = String(b.message || '').trim(), group = String(b.group || '').trim().slice(0, 120);
+  const msg = String(b.message || '').trim();
+  const groups = (Array.isArray(b.groups) ? b.groups : [b.group]).map(g => String(g || '').trim().slice(0, 120))
+    .filter((g, i, a) => g && a.indexOf(g) === i).slice(0, 20);
   if (!b.id) return { ok: false, error: 'report missing' };
   if (!msg) return { ok: false, error: 'message' };
-  const to = group ? '' : normPhone(b.to);
-  if (!group && (to.length < 11 || to.length > 15)) return { ok: false, error: 'group' };
+  const to = groups.length ? '' : normPhone(b.to);
+  if (!groups.length && (to.length < 11 || to.length > 15)) return { ok: false, error: 'group' };
   const from = slotOf(b.from), props = PropertiesService.getScriptProperties();
   update(b.id, { status: 'returned', at: new Date().toISOString() });
-  if (group) {   // remember which group this person is usually told in
+  if (groups.length) {   // remember which groups this person is usually told in
     const m = JSON.parse(props.getProperty('WA_PERSON_GROUP') || '{}');
-    m[String(b.name || '').trim().toLowerCase()] = { slot: from, group: group };
+    m[String(b.name || '').trim().toLowerCase()] = { slot: from, group: groups[0], groups: groups };
     try { props.setProperty('WA_PERSON_GROUP', JSON.stringify(m)); } catch (e) { /* too big: skip */ }
   } else setContact(b.name, '+' + to);
-  const id = 'm' + Date.now();
-  outboxSheet().appendRow([id, new Date().toISOString(), b.id, b.name || '', to, msg, 'queued', '', '', String(from), group, b.tag ? String(b.name || '') : '']);
+  const now = Date.now(), created = new Date().toISOString(), tagName = b.tag ? String(b.name || '') : '';
+  const rows = (groups.length ? groups : ['']).map((g, i) => ['m' + now + (i ? '-' + i : ''), created, b.id, b.name || '', to, msg, 'queued', '', '', String(from), g, tagName]);
+  const sh = outboxSheet();
+  sh.getRange(sh.getLastRow() + 1, 1, rows.length, OB_COLS.length).setValues(rows);
   let run = null;
-  try { run = waRun(from, 'send', 5, 'Starting the robot to send ' + (group ? 'to ' + group : 'the message')); } catch (e) { run = { ok: false, error: String(e) }; }
-  return { ok: true, msgId: id, from: from, started: !!(run && run.ok), startError: run && !run.ok ? run.error : '' };
+  const what = groups.length > 1 ? groups.length + ' groups' : groups.length ? groups[0] : '';
+  try { run = waRun(from, 'send', 5, 'Starting the robot to send ' + (what ? 'to ' + what : 'the message')); } catch (e) { run = { ok: false, error: String(e) }; }
+  return { ok: true, msgId: rows[0][0], msgIds: rows.map(r => r[0]), groups: groups, from: from, gap: waGap(), started: !!(run && run.ok), startError: run && !run.ok ? run.error : '' };
+}
+/** Seconds the robot waits between two group messages (Admin settings). */
+const WA_GAP_DEFAULT = 10;
+function waGap() { const v = parseInt(PropertiesService.getScriptProperties().getProperty('WA_GAP'), 10); return isNaN(v) ? WA_GAP_DEFAULT : v; }
+function setWaGap(sec) {
+  const v = Math.min(120, Math.max(3, parseInt(sec, 10) || WA_GAP_DEFAULT));
+  PropertiesService.getScriptProperties().setProperty('WA_GAP', String(v));
+  return { ok: true, gap: v };
 }
 function outboxRows() {
   const sh = SpreadsheetApp.getActive().getSheetByName('WhatsApp Outbox');
@@ -672,8 +687,25 @@ function outboxMark(id, status, error) {
   }
   return { ok: false, error: 'not found' };
 }
+/** Latest send-back per report. One send to several groups (same Created time) is folded into one entry:
+ *  queued while any is waiting, failed if any failed, else sent; group lists every group. */
 function outboxByReport() {
-  const m = {}; outboxRows().rows.forEach(r => { if (r[2]) m[r[2]] = { status: r[6], at: r[7] || r[1], error: r[8], message: r[5], from: +r[9], group: r[10] || '' }; }); return m;
+  const m = {};
+  outboxRows().rows.forEach(r => {
+    if (!r[2]) return;
+    const o = { status: r[6], at: r[7] || r[1], error: r[8], message: r[5], from: +r[9], group: r[10] || '', created: r[1] };
+    const prev = m[r[2]];
+    if (prev && prev.created === o.created && o.group) {   // same send, another group
+      prev.groups.push(o.group); prev.group = prev.groups.join(', ');
+      prev.status = prev.status === 'queued' || o.status === 'queued' ? 'queued' : prev.status === 'failed' || o.status === 'failed' ? 'failed' : 'sent';
+      if (o.error) prev.error = (prev.error ? prev.error + '; ' : '') + o.group + ': ' + o.error;
+      if (o.at > prev.at) prev.at = o.at;
+      return;
+    }
+    o.groups = o.group ? [o.group] : []; m[r[2]] = o;
+  });
+  Object.keys(m).forEach(k => { delete m[k].created; });
+  return m;
 }
 
 /* ---- WhatsApp senders: up to 3 numbers, each its own WhatsApp Web session (own QR, own login) ---- */
@@ -702,7 +734,7 @@ function waState() {
     o.groups = g ? g.groups : []; o.groupsAt = g ? g.at : ''; o.onlyGroups = g ? g.onlyGroups !== false : true;
     slots.push(o);
   }
-  return { slots: slots, queued: q.length, personGroup: JSON.parse(props.getProperty('WA_PERSON_GROUP') || '{}') };
+  return { slots: slots, queued: q.length, gap: waGap(), personGroup: JSON.parse(props.getProperty('WA_PERSON_GROUP') || '{}') };
 }
 function waLabel(slot, label) {
   const s = slotOf(slot), t = String(label || '').trim().slice(0, 40);

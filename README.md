@@ -54,4 +54,8 @@ Playwright step for real Zoom call durations (needs the Zoom login).
 
 ## Admin settings
 
-Type `admin` anywhere on the desk (or tap the logo 5 times on a phone) to open Admin settings. It needs the HR PIN and holds the WhatsApp send-back numbers (link, rename, status), "Lock the HR desk now" and "Start fresh".
+Type `admin` anywhere on the desk (or tap the logo 5 times on a phone) to open Admin settings. It needs the HR PIN and holds the WhatsApp send-back numbers (link, rename, status), the pause between group messages (5–60 seconds), "Lock the HR desk now" and "Start fresh".
+
+## Send back to several groups
+
+In the Send back window, tick one or more WhatsApp groups (search, then Enter ticks the first match). The message is queued once per group and the robot posts them one after another, waiting the pause set in Admin settings between each (with a little random variation). A long batch that would run past about 15 minutes carries on in the next robot run. Sending to several groups needs the updated `apps-script/Code.gs` pasted into Apps Script and deployed again; an older script sends only to the first group ticked.
