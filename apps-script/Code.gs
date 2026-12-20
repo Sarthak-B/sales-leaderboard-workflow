@@ -424,9 +424,23 @@ function listReports() {
 }
 
 /* ---------------- Cross-check data from HR's sheets ---------------- */
+/* Google's cache holds at most 100 KB per entry, and the cross-check data is bigger than that after a
+   week or two. So it is stored in pieces and put back together. */
+function cacheGetBig(key) {
+  const cache = CacheService.getScriptCache(), n = +cache.get(key + '#n');
+  if (!n) return null;
+  const keys = []; for (let i = 0; i < n; i++) keys.push(key + '#' + i);
+  const parts = cache.getAll(keys), out = [];
+  for (let i = 0; i < n; i++) { const v = parts[key + '#' + i]; if (v == null) return null; out.push(v); }
+  return out.join('');
+}
+function cachePutBig(key, str, secs) {
+  const cache = CacheService.getScriptCache(), size = 40000, parts = {};
+  let n = 0; for (let i = 0; i < str.length; i += size) parts[key + '#' + (n++)] = str.slice(i, i + size);
+  try { cache.putAll(parts, secs); cache.put(key + '#n', String(n), secs); return true; } catch (e) { return false; }
+}
 function sheetData(force) {
-  const cache = CacheService.getScriptCache();
-  if (!force) { const hit = cache.get('sheetData'); if (hit) return JSON.parse(hit); }
+  if (!force) { const hit = cacheGetBig('sheetData'); if (hit) { try { return JSON.parse(hit); } catch (e) { /* rebuild */ } } }
   const since = new Date(Date.now() - CFG.LOOKBACK_DAYS * 864e5);
   const key = s => String(s || '').trim().toLowerCase().split(/\s+/)[0];
   const toMin = s => { const m = String(s || '').match(/^(\d+):(\d{1,2})/); return m ? (+m[1]) * 60 + (+m[2]) : null; };
@@ -480,7 +494,7 @@ function sheetData(force) {
   const data = { snapshot: Utilities.formatDate(new Date(), 'Asia/Kolkata', 'd MMM yyyy, h:mm a'), roster: roster, aliases: CFG.ALIASES,
     discipline: discipline, zoomReport: zoomReport, zoomSince: Utilities.formatDate(since, 'Asia/Kolkata', 'dd/MM/yyyy'), personal: personal, seedReports: [],
     callyzer: readCallyzer(), contacts: readContacts(), lbMap: lbMap };
-  try { cache.put('sheetData', JSON.stringify(data), 21600); } catch (e) { /* too big to cache — fine */ }
+  cachePutBig('sheetData', JSON.stringify(data), 21600);
   return data;
 }
 
@@ -578,8 +592,8 @@ function saveCallyzer(rows, contacts) {
   if (vals.length) sh.getRange(2, 1, vals.length, CZ_COLS.length).setValues(vals);
   saveContactsFromCallyzer(contacts);
   // Keep the dashboard's cached copy fresh without re-reading every HR sheet
-  const cache = CacheService.getScriptCache(), hit = cache.get('sheetData');
-  if (hit) { try { const d = JSON.parse(hit); d.callyzer = readCallyzer(); d.contacts = readContacts(); cache.put('sheetData', JSON.stringify(d), 21600); } catch (e) { } }
+  const hit = cacheGetBig('sheetData');
+  if (hit) { try { const d = JSON.parse(hit); d.callyzer = readCallyzer(); d.contacts = readContacts(); cachePutBig('sheetData', JSON.stringify(d), 21600); } catch (e) { } }
   return { ok: true, saved: rows.length };
 }
 function readCallyzer() {
