@@ -1425,10 +1425,14 @@ function cleanLine(line){return String(line||'').replace(WA_PREFIX,'').replace(/
 function parseOne(lines,ref){
   const r={name:'',designation:'',date:'',claimed:0,phone:0,meeting:0,zoom:0,personal:0,whatsapp:0,dateRaw:''},seen={};
   let hits=0;
-  for(const line of lines){const l=fixLabel(cleanLine(line));if(!l)continue;const low=l.toLowerCase();
+  const isLabel=t=>{const q=fixLabel(cleanLine(t)).toLowerCase();return !!q&&(NOT_A_FIELD.test(q)||LABELS.some(([,re])=>re.test(q)))};
+  for(let li=0;li<lines.length;li++){const l=fixLabel(cleanLine(lines[li]));if(!l)continue;const low=l.toLowerCase();
     if(NOT_A_FIELD.test(low))continue;
     for(const[k,re]of LABELS){const m=low.match(re);if(!m)continue;
-      const val=l.slice(m[0].length).replace(/^\s*[-:–—=.>|]+\s*/,'').trim();
+      let val=l.slice(m[0].length).replace(/^\s*[-:–—=.>|]+\s*/,'').trim();
+      if(!val&&!seen[k]&&!/^(name|designation|date)$/.test(k)){   // "Phone:" with the time on the next line
+        let j=li+1;while(j<lines.length&&!cleanLine(lines[j]))j++;
+        if(j<lines.length&&!isLabel(lines[j])){const nx=cleanLine(lines[j]);if(/^\d/.test(nx)&&parseDur(nx)>0){val=nx;li=j}}}
       if(!val||seen[k])break;                       // heading without a value, or already read
       if(k==='name'||k==='designation'){r[k]=val.replace(/\s*[-–(].*$/,'').trim()||val;seen[k]=1;hits++}
       else if(k==='date'){const d=normDate(val,ref);if(d||!r.dateRaw)r.dateRaw=val;if(d){r.date=d;seen[k]=1;hits++}}
@@ -1554,14 +1558,19 @@ function verify(r){
   const sumParts=FIELDS.reduce((a,[k])=>a+(r[k]||0),0);
   C.push({f:'Name',claim:r.name||'—',src:who?`Matches <b>${esc(who.name)}</b> on the team list`:(roster().length?'Not on the team list':'Team list not loaded yet'),res:who?'ok':'bad'});
   const dz=(r.designation||'').trim();
-  C.push({f:'Designation',claim:dz||'—',src:dz?(who&&dz.toUpperCase()===who.designation?`Same as on file (${who.designation})`:`On file: ${who?who.designation:'—'}`):'Missing',res:!dz?'bad':who&&dz.toUpperCase()===who.designation?'ok':'warn'});
+  const dn=s=>String(s||'').toLowerCase().replace(/[^a-z]/g,'').replace(/^junior/,'jr');
+  const past=key?allReports().filter(x=>x.id!==r.id&&matchName(x.name)?.key===key&&x.designation).map(x=>x.designation):[];
+  const tally={};past.forEach(d=>{tally[dn(d)]=(tally[dn(d)]||0)+1});
+  const usual=Object.keys(tally).sort((a,b)=>tally[b]-tally[a])[0],usualLabel=usual?past.find(d=>dn(d)===usual):'';
+  const dOk=!!dz&&(!usual||dn(dz)===usual||tally[dn(dz)]>=2);
+  C.push({f:'Designation',claim:dz||'—',src:!dz?'Missing':!usual?'As sent (first report on file)':dn(dz)===usual?`Same as their earlier reports (${esc(usualLabel)})`:tally[dn(dz)]>=2?`Also used in ${tally[dn(dz)]} earlier reports`:`Earlier reports say <b>${esc(usualLabel)}</b>`,res:!dz?'bad':dOk?'ok':'warn'});
   let dres='ok',dsrc='Valid workday';
   const valid=/^\d{2}\/\d{2}\/\d{4}$/.test(date),dt=valid?pd(date):null,today=new Date();today.setHours(0,0,0,0);
   if(!valid){dres='bad';dsrc='Date unreadable'}
   else if(dt>today){dres='bad';dsrc='Date is in the future'}
   else{const dup=allReports().filter(x=>x.id!==r.id&&matchName(x.name)?.key===key&&x.date===date&&x.state.status!=='returned');
     if(dup.length){dres='warn';dsrc=`${dup.length} other report${dup.length>1?'s':''} for the same day`}
-    else if(dt.getDay()===0){dres='warn';dsrc='Sunday'}
+    else if(dt.getDay()===0){dsrc='Sunday'}
     if(r.submittedAt){const lag=(new Date(r.submittedAt)-dt)/864e5;if(lag>2){dres=dres==='ok'?'warn':dres;dsrc+=` · sent ${Math.floor(lag)} days later`}}}
   const sheetHas=key&&DATA.discipline&&DATA.discipline[`${key}|${date}`];
   C.push({f:'Date',claim:date||'—',src:dsrc,res:dres});
